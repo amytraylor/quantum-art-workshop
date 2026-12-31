@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paul Trap</title>
+  <meta name="claude:search" content="Paul and Penning trap where one ion's path is the waveform; record and save it for the collective sphere.">
+  <style>
+    :root {
+      --bg: #000; --ink: #fff; --ink-soft: #b6b2a8; --ink-faint: #837f76; --rule: rgba(255, 255, 255, .26); --rule-soft: rgba(255,255,255,.13);
+      --periwinkle: #6777B6; --amber: #E1903E; --rose: #D17089; --greyblue: #92A2A6;
+      --serif: Georgia, "Iowan Old Style", "Times New Roman", serif; --sans: "Segoe UI", system-ui, -apple-system, sans-serif; --mono: Consolas, "SF Mono", ui-monospace, monospace;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+    #paultrap-sketch { position: fixed; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: .45rem; padding: .5rem .75rem .65rem; font: 14px/1.4 var(--sans); }
+    .panels { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: 1fr 1fr 4.5rem; gap: .4rem; min-height: 0;
+      grid-template-areas: "field saddle" "field stab" "spec spec"; }
+    .panel { position: relative; min-height: 0; border: 1px solid var(--rule-soft); border-radius: 4px; }
+    .panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #p-field { grid-area: field; } #p-saddle { grid-area: saddle; } #p-stab { grid-area: stab; } #p-spec { grid-area: spec; }
+    .controls { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; }
+    .group { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+    .lab { color: var(--ink-faint); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+    button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; cursor: pointer; border: 1px solid var(--rule); border-radius: 3px; padding: .12rem .5rem; white-space: nowrap; }
+    button:hover { border-color: var(--ink); } button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    button[aria-pressed="true"] { background: var(--amber); color: #1a1200; border-color: var(--amber); }
+    input[type=range] { accent-color: var(--amber); width: 90px; margin: 0; }
+    .mono { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); min-width: 3em; }
+    .note { margin: 0; font: italic 14px/1.4 var(--serif); color: var(--ink-soft); max-width: 90ch; }
+    .note b { font-style: normal; font-weight: 600; color: var(--ink); }
+    @media (max-width: 560px) { .panels { grid-template-columns: 1fr 1fr; grid-template-rows: 1.4fr 1fr 3.5rem; grid-template-areas: "field field" "saddle stab" "spec spec"; } .note { font-size: 13px; } }
+    @media (max-height: 420px) { .note { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="paultrap-sketch">
+    <div class="panels">
+      <div class="panel" id="p-field"><canvas id="field" aria-label="the electrodes, the oscillating field and the ion's path"></canvas></div>
+      <div class="panel" id="p-saddle"><canvas id="saddle" aria-label="the potential energy surface, a rocking saddle"></canvas></div>
+      <div class="panel" id="p-stab"><canvas id="stab" aria-label="the Mathieu stability diagram; drag to set a and q"></canvas></div>
+      <div class="panel" id="p-spec"><canvas id="spec" aria-label="the spectrum of the ion's motion as sound"></canvas></div>
+    </div>
+    <div class="controls">
+      <div class="group"><span class="lab">trap</span><button data-mode="paul" aria-pressed="true">Paul</button><button data-mode="penning" aria-pressed="false">Penning</button></div>
+      <div class="group paul-only"><label class="lab" for="a">a · DC</label><input id="a" type="range" min="-0.75" max="0.75" step="0.005" value="0"><span class="mono" id="aval">0.00</span></div>
+      <div class="group paul-only"><label class="lab" for="q">q · RF</label><input id="q" type="range" min="0" max="1.5" step="0.005" value="0.3"><span class="mono" id="qval">0.30</span></div>
+      <div class="group paul-only"><label class="lab" for="stray">stray field</label><input id="stray" type="range" min="-1" max="1" step="0.01" value="0"><span class="mono" id="strayval">none</span></div>
+      <div class="group paul-only"><label class="lab" for="frf">drive Ω</label><input id="frf" type="range" min="0" max="100" value="50"><span class="mono" id="frfval">900 Hz</span></div>
+      <div class="group penning-only"><label class="lab" for="ratio">ω_c / ω_z</label><input id="ratio" type="range" min="1" max="12" step="0.1" value="5"><span class="mono" id="ratioval">5.0</span></div>
+      <div class="group penning-only"><label class="lab" for="fz">ω_z tone</label><input id="fz" type="range" min="40" max="400" step="5" value="120"><span class="mono" id="fzval">120 Hz</span></div>
+      <div class="group">
+        <button id="kick">Kick the ion</button>
+        <button id="reset">Reload</button>
+        <button id="hear" aria-pressed="false">Hear it</button>
+        <button id="electrodes" class="paul-only" aria-pressed="false">Electrodes too</button>
+        <button id="pause" aria-pressed="false">Pause</button>
+      </div>
+      <div class="group" id="save"></div>
+    </div>
+    <p class="note" id="caption"></p>
+  </div>
+  <script src="paultrap.js"></script>
+  <script type="module">
+import { attachSave, VIEW } from '../../shared/js/ion-save.js';
+    window.ionView = VIEW.axis;
+    window.ionRec = attachSave({ ...window.ionHost, into: document.getElementById('save'), name: 'paul-trap', canvases: () => ['field', 'saddle', 'stab', 'spec'].map(id => document.getElementById(id)) });
+</script>
+</body>
+</html>

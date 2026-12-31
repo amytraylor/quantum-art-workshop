@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sphere sound test</title>
+<style>
+  :root { color-scheme: dark; --bg: #05070d; --ink: #e6eefa; --soft: #9fb0c8; --accent: #ffd27a; --peri: #6777b6; --rose: #d17089; --line: #1f2633; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
+  aside { padding: 16px; border-right: 1px solid var(--line); overflow: auto; }
+  h1 { font-size: 18px; margin: 0 0 6px; } h2 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 18px 0 6px; }
+  p { color: var(--soft); margin: 4px 0; } code { color: var(--ink); }
+  button { background: #141a26; color: var(--ink); border: 1px solid #2a3344; border-radius: 6px; padding: 7px 10px; margin: 3px 3px 3px 0; cursor: pointer; min-height: 34px; } button:disabled { opacity: .45; }
+  button.live { border-color: var(--accent); color: var(--accent); }
+  label.row { display: flex; align-items: center; gap: 8px; margin: 4px 0; } label.row span { flex: 0 0 110px; color: var(--soft); } input[type=range] { flex: 1; } output { width: 56px; text-align: right; color: var(--accent); }
+  #stats, #hint { font-size: 12px; color: var(--soft); white-space: pre-wrap; }
+  main { position: relative; } canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #legend { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--soft); }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Sphere sound test</h1>
+  <p>Sixteen ion-mode tones on a ring around the listener, one per student of a 16-ion class chain. Drag in the view to turn your head; WASD or arrow keys to walk. The works nearest your gaze are placed with HRTF (bright ring), the rest by equal-power panning. Click a dot to solo it, shift-click to mute. Headphones.</p>
+  <div><button id="start">Start sound</button><button id="stop" disabled>Stop</button></div>
+  <h2>Class trap</h2>
+  <label class="row"><span>Ions in chain</span><input id="N" type="range" min="4" max="32" step="1" value="16"><output id="N-out">16</output></label>
+  <label class="row"><span>f0 (ω_z)</span><input id="f0" type="range" min="55" max="440" step="1" value="110"><output id="f0-out">110 Hz</output></label>
+  <label class="row"><span>Sideways α</span><input id="alpha" type="range" min="1" max="3" step="0.05" value="1.3"><output id="alpha-out">1.3 × α_c</output></label>
+  <p id="plate"></p>
+  <h2>Engine</h2>
+  <label class="row"><span>HRTF count</span><input id="hrtf" type="range" min="0" max="32" step="1" value="16"><output id="hrtf-out">16</output></label>
+  <label class="row"><span>Air</span><input id="air" type="range" min="0" max="1" step="0.05" value="0.45"><output id="air-out">0.45</output></label>
+  <label class="row"><span>Room</span><input id="room" type="range" min="0" max="1" step="0.05" value="0.3"><output id="room-out">0.30</output></label>
+  <label class="row"><span>Motion</span><input id="motion" type="range" min="0" max="1" step="0.05" value="0.5"><output id="motion-out">0.50</output></label>
+  <h2>Works</h2>
+  <div><button id="add-p5" disabled>Add a mono p5-style work</button><button id="add-score" disabled>Put the example recording on work 5</button><button id="clear-solo" disabled>Clear solo</button></div>
+  <h2>Stats</h2>
+  <div id="stats">not started</div>
+  <p id="hint"></p>
+</aside>
+<main><canvas id="view"></canvas><div id="legend">top view · you are the arrow · bright ring = HRTF</div></main>
+<script type="module">
+import { SphereSound } from '../../../shared/sphere/sphere-sound.js';
+const $ = id => document.getElementById(id);
+let sound = null, works = [], plate = null, t0 = performance.now();
+const listener = { position: [0, 0, 0], yaw: 0 };   // yaw 0 looks along -Z
+const keys = new Set();
+const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [r * Math.sin(a), 0, -r * Math.cos(a)]; });
+
+function bind(id, fmt, fn) { const el = $(id), out = $(id + '-out'); const show = () => out.textContent = fmt(+el.value); show(); el.addEventListener('input', () => { show(); fn && fn(+el.value); }); }
+bind('N', v => `${v}`); bind('f0', v => `${v} Hz`); bind('alpha', v => `${v.toFixed(2)} × α_c`);
+bind('hrtf', v => `${v}`, v => { if (sound) sound.opts.hrtfCount = v; });
+bind('air', v => v.toFixed(2), v => sound && sound.setAir(v)); bind('room', v => v.toFixed(2), v => sound && sound.setRoom(v)); bind('motion', v => v.toFixed(2));
+for (const id of ['N', 'f0', 'alpha']) $(id).addEventListener('change', () => { if (sound) buildClass(); });
+
+function buildClass() {
+  const N = +$('N').value, f0 = +$('f0').value;
+  for (const w of works) sound.removeWork(w.id); works = [];
+  const first = sound.setPlate('cc1', { N, f0 });
+  plate = sound.setPlate('cc1', { N, f0, alpha: +$('alpha').value * first.modes.alphaCritical });
+  $('plate').textContent = `α_c = ${plate.modes.alphaCritical.toFixed(2)}, α = ${plate.alpha.toFixed(2)} · axial ladder ${plate.hz.axial.slice(0, 4).map(f => f.toFixed(0)).join(', ')} … ${plate.hz.axial[N - 1].toFixed(0)} Hz · lowest transverse ${Math.min(...plate.hz.transverse).toFixed(0)} Hz`;
+  const pos = ring(N, 2.2);
+  for (let i = 0; i < N; i++) {
+    const id = `cc1-${String(i + 1).padStart(2, '0')}`;
+    sound.addWork({ id, class: 'cc1', kind: 'ion-tone', gain: 1 });
+    sound.tone(id, { plate: 'cc1', ion: i, level: 0.6 });
+    works.push({ id, base: pos[i], phase: Math.random() * 6.28, kind: 'tone', ion: i });
+  }
+  $('add-p5').disabled = $('add-score').disabled = $('clear-solo').disabled = false;
+}
+$('start').addEventListener('click', async () => {
+  $('start').disabled = true; $('start').textContent = 'Starting…';
+  sound = await SphereSound.start({ listener: 'inside', f0: +$('f0').value, hrtfCount: +$('hrtf').value, air: +$('air').value, room: +$('room').value });
+  window.sphereSound = sound;   // for the console
+  buildClass();
+  $('start').textContent = 'Running'; $('start').classList.add('live'); $('stop').disabled = false;
+});
+$('stop').addEventListener('click', async () => { await sound.stop(); sound = null; works = []; $('start').disabled = false; $('start').textContent = 'Start sound'; $('start').classList.remove('live'); $('stop').disabled = true; $('stats').textContent = 'stopped'; });
+$('add-p5').addEventListener('click', () => {
+  const id = 'p5-' + (works.filter(w => w.kind === 'p5').length + 1);
+  const io = sound.addWork({ id, class: 'cc1', kind: 'p5', gain: 0.5 });
+  // what a student's sketch would do: an oscillator into io.out, pitch following its own motion
+  const osc = io.ctx.createOscillator(); osc.type = 'triangle'; osc.frequency.value = 330; const g = io.ctx.createGain(); g.gain.value = 0.2; osc.connect(g); g.connect(io.out); osc.start();
+  const lfo = io.ctx.createOscillator(); lfo.frequency.value = 0.3; const lg = io.ctx.createGain(); lg.gain.value = 60; lfo.connect(lg); lg.connect(osc.frequency); lfo.start();
+  works.push({ id, base: [0, 0.6, -1.2 - works.filter(w => w.kind === 'p5').length * 0.5], phase: 0, kind: 'p5' });
+});
+$('add-score').addEventListener('click', async () => {
+  const w = works.find(x => x.ion === 4) || works[0]; if (!w) return;
+  const text = await fetch('../chuck/example_performance_v2.txt').then(r => r.text());
+  sound.stopWork(w.id); const score = sound.playScore(w.id, text, { loop: true }); w.kind = 'score';
+  $('hint').textContent = `work ${w.id} now loops the example recording: ${score.events.length} events, ${score.ions.length} ions, ${score.strokes.length} stroke, crystal ${score.header.crystal} at ${score.header.f0} Hz, its own L/R kept.`;
+});
+$('clear-solo').addEventListener('click', () => sound && sound.solo(null));
+
+// view
+const canvas = $('view'), ctx2 = canvas.getContext('2d');
+let dragging = false, lastX = 0;
+canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); e._t0 = performance.now(); canvas._down = [e.clientX, e.clientY, performance.now()]; });
+canvas.addEventListener('pointermove', e => { if (dragging) { listener.yaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
+canvas.addEventListener('pointerup', e => {
+  dragging = false; const d = canvas._down; if (!d || !sound) return;
+  if (Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 5) { const w = nearestWork(e.clientX, e.clientY); if (w) { if (e.shiftKey) { const ww = sound.work(w.id); sound.mute(w.id, !ww.muted); } else sound.solo(sound.soloId === w.id ? null : w.id); } }
+});
+window.addEventListener('keydown', e => keys.add(e.key.toLowerCase())); window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+function toScreen(p) { const W = canvas.width, H = canvas.height, s = Math.min(W, H) / 6.5; return [W / 2 + p[0] * s, H / 2 + p[2] * s]; }
+function nearestWork(cx, cy) { const r = canvas.getBoundingClientRect(), x = (cx - r.left) * devicePixelRatio, y = (cy - r.top) * devicePixelRatio; let best = null, bd = 30 * devicePixelRatio; for (const w of works) { const [sx, sy] = toScreen(w.pos || w.base); const d = Math.hypot(sx - x, sy - y); if (d < bd) { bd = d; best = w; } } return best; }
+
+function frame() {
+  requestAnimationFrame(frame);
+  const W = canvas.clientWidth * devicePixelRatio, H = canvas.clientHeight * devicePixelRatio; if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const t = (performance.now() - t0) / 1000, fwd = [Math.sin(listener.yaw) * -1, 0, -Math.cos(listener.yaw)], right = [fwd[2] * -1, 0, fwd[0]];
+  const sp = 0.03; if (keys.has('w') || keys.has('arrowup')) { listener.position[0] += fwd[0] * sp; listener.position[2] += fwd[2] * sp; } if (keys.has('s') || keys.has('arrowdown')) { listener.position[0] -= fwd[0] * sp; listener.position[2] -= fwd[2] * sp; }
+  if (keys.has('a') || keys.has('arrowleft')) { listener.position[0] -= right[0] * sp; listener.position[2] -= right[2] * sp; } if (keys.has('d') || keys.has('arrowright')) { listener.position[0] += right[0] * sp; listener.position[2] += right[2] * sp; }
+  // the host's job: move works with a slow breathing-like motion and report positions, speeds and gains
+  const amp = +$('motion').value * 0.35, sources = [];
+  for (const w of works) {
+    const r = Math.hypot(w.base[0], w.base[2]) || 1, m = 1 + amp * Math.sin(t * 0.9 + w.phase);
+    const pos = [w.base[0] * m, w.base[1], w.base[2] * m], prev = w.pos || pos; w.pos = pos;
+    const speed = Math.hypot(pos[0] - prev[0], pos[2] - prev[2]) * 60 / 0.6;    // 0..~1
+    sources.push({ id: w.id, xyz: pos, speed: Math.min(1, speed), gain: 1 });
+  }
+  if (sound) { sound.setListener({ position: listener.position, forward: fwd, up: [0, 1, 0] }); sound.place(sources); }
+  // draw
+  ctx2.fillStyle = '#05070d'; ctx2.fillRect(0, 0, W, H);
+  ctx2.strokeStyle = '#1f2633'; ctx2.lineWidth = 1; for (const rr of [1, 2, 3]) { const [cx, cy] = toScreen([0, 0, 0]); const s = Math.min(W, H) / 6.5; ctx2.beginPath(); ctx2.arc(cx, cy, rr * s, 0, 6.283); ctx2.stroke(); }
+  for (const w of works) {
+    const [x, y] = toScreen(w.pos), ww = sound && sound.work(w.id), hrtf = ww && ww.hrtf, rms = ww ? Math.min(1, (ww.rms || 0) * 6) : 0;
+    const on = ww && !ww.muted && (sound.soloId === null || sound.soloId === w.id);
+    ctx2.beginPath(); ctx2.arc(x, y, (7 + 16 * rms) * devicePixelRatio, 0, 6.283);
+    ctx2.fillStyle = w.kind === 'p5' ? (on ? '#d17089' : '#4a2a33') : w.kind === 'score' ? (on ? '#a5b3e8' : '#2a2f44') : (on ? '#ffd27a' : '#3a3322'); ctx2.fill();
+    if (hrtf) { ctx2.strokeStyle = '#ffffffcc'; ctx2.lineWidth = 2 * devicePixelRatio; ctx2.beginPath(); ctx2.arc(x, y, 11 * devicePixelRatio, 0, 6.283); ctx2.stroke(); }
+    ctx2.fillStyle = '#9fb0c8'; ctx2.font = `${11 * devicePixelRatio}px system-ui`; ctx2.textAlign = 'center'; ctx2.fillText(w.id, x, y + 24 * devicePixelRatio);
+  }
+  const [lx, ly] = toScreen(listener.position); ctx2.strokeStyle = '#e6eefa'; ctx2.lineWidth = 2 * devicePixelRatio; ctx2.beginPath(); ctx2.moveTo(lx, ly); ctx2.lineTo(lx + fwd[0] * 30 * devicePixelRatio, ly + fwd[2] * 30 * devicePixelRatio); ctx2.stroke();
+  ctx2.beginPath(); ctx2.arc(lx, ly, 5 * devicePixelRatio, 0, 6.283); ctx2.fillStyle = '#e6eefa'; ctx2.fill();
+  if (sound && (Math.floor(t * 4) % 2 === 0)) { const s = sound.stats(); $('stats').textContent = `${s.works} works · ${s.banks} banks · ${s.hrtf} HRTF · ${s.oscillators} oscillators · worst bank ${Math.round(s.load * 100)}% of the audio thread · solo ${sound.soloId || 'none'}`; }
+}
+frame();
+</script>
+</body>
+</html>

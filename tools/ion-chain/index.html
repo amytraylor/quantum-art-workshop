@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ion Chain Instrument</title>
+  <meta name="claude:search" content="Playable chain of two to seven trapped ions: pluck, tickle or sing to it, then record and save it for the collective sphere.">
+  <style>
+    :root { --bg: #000; --ink: #fff; --ink-soft: #b6b2a8; --ink-faint: #837f76; --rule: rgba(255,255,255,.26); --rule-soft: rgba(255,255,255,.13); --amber: #E1903E;
+      --serif: Georgia, "Iowan Old Style", "Times New Roman", serif; --sans: "Segoe UI", system-ui, -apple-system, sans-serif; --mono: Consolas, "SF Mono", ui-monospace, monospace; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+    #trapchain-sketch { position: fixed; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: .45rem; padding: .5rem .75rem .65rem; font: 14px/1.4 var(--sans); }
+    .panels { display: grid; grid-template-columns: 1fr; grid-template-rows: 1.6fr 1fr 5rem; gap: .4rem; min-height: 0; }
+    .panel { position: relative; min-height: 0; border: 1px solid var(--rule-soft); border-radius: 4px; }
+    .panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    .controls { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; }
+    .group { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+    .lab { color: var(--ink-faint); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+    button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; cursor: pointer; border: 1px solid var(--rule); border-radius: 3px; padding: .12rem .5rem; white-space: nowrap; }
+    button:hover { border-color: var(--ink); } button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    button[aria-pressed="true"] { background: var(--amber); color: #1a1200; border-color: var(--amber); }
+    button .w { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); margin-left: .35em; } button[aria-pressed="true"] .w { color: #3a2a00; }
+    #ions button { padding: .12rem .35rem; }
+    input[type=range] { accent-color: var(--amber); width: 84px; margin: 0; }
+    .mono { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); min-width: 3em; }
+    .note { margin: 0; font: italic 14px/1.4 var(--serif); color: var(--ink-soft); max-width: 90ch; } .note b { font-style: normal; font-weight: 600; color: var(--ink); }
+    @media (max-width: 560px) { .note { font-size: 13px; } }
+    @media (max-height: 420px) { .note { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="trapchain-sketch">
+    <div class="panels">
+      <div class="panel"><canvas id="chain" aria-label="the ion chain between two endcaps; click an ion to pluck it"></canvas></div>
+      <div class="panel"><canvas id="shape" aria-label="the shape of the chosen mode: how far each ion moves"></canvas></div>
+      <div class="panel"><canvas id="spec" aria-label="the spectrum of the endcap current, one line per mode; drag to set the tickle tone"></canvas></div>
+    </div>
+    <div class="controls">
+      <div class="group" id="ions"><span class="lab">chain</span></div>
+      <div class="group"><label class="lab" for="n">ions</label><input id="n" type="range" min="2" max="7" value="5"><span class="mono" id="nval">5</span></div>
+      <div class="group" id="modes"><span class="lab">mode</span></div>
+      <div class="group"><label class="lab" for="fz">ω_z tone</label><input id="fz" type="range" min="60" max="600" step="5" value="220"><span class="mono" id="fzval">220 Hz</span></div>
+      <div class="group"><label class="lab" for="cool">cooling</label><input id="cool" type="range" min="0" max="100" value="16"><span class="mono" id="coolval">141 ms</span></div>
+      <div class="group"><span class="lab">tickle</span><button data-shape="0" aria-pressed="true">Push</button><button data-shape="1" aria-pressed="false">Squeeze</button><input id="tick" type="range" min="0" max="100" value="40"><button id="hold" aria-pressed="false">Hold tone</button></div>
+      <div class="group"><label class="lab" for="micgain">mic</label><input id="micgain" type="range" min="0" max="100" value="50"><button id="mic" aria-pressed="false">Sing to it</button></div>
+      <div class="group"><button id="pluckend">Pluck the end ion</button><button id="kick">Kick all</button><button id="reload">Reload</button><button id="hear" aria-pressed="false">Hear it</button><button id="pause" aria-pressed="false">Pause</button></div>
+      <div class="group" id="save"></div>
+    </div>
+    <p class="note" id="caption"></p>
+  </div>
+  <script src="trapchain.js"></script>
+  <script type="module">
+import { attachSave, VIEW } from '../../shared/js/ion-save.js';
+    window.ionView = VIEW.chain;
+    window.ionRec = attachSave({ ...window.ionHost, into: document.getElementById('save'), name: 'ion-chain', canvases: () => ['chain', 'shape', 'spec'].map(id => document.getElementById(id)) });
+</script>
+</body>
+</html>

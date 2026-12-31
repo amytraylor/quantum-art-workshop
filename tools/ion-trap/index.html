@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ion Trap Instrument</title>
+  <meta name="claude:search" content="Playable radio-frequency ion trap where each species sounds its own note; record and save it for the collective sphere.">
+  <style>
+    :root { --bg: #000; --ink: #fff; --ink-soft: #b6b2a8; --ink-faint: #837f76; --rule: rgba(255,255,255,.26); --rule-soft: rgba(255,255,255,.13); --amber: #E1903E;
+      --serif: Georgia, "Iowan Old Style", "Times New Roman", serif; --sans: "Segoe UI", system-ui, -apple-system, sans-serif; --mono: Consolas, "SF Mono", ui-monospace, monospace; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+    #trapinstrument-sketch { position: fixed; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: .45rem; padding: .5rem .75rem .65rem; font: 14px/1.4 var(--sans); }
+    .panels { display: grid; grid-template-columns: 1.5fr 1fr; grid-template-rows: 1fr 5rem; gap: .4rem; min-height: 0; grid-template-areas: "field stab" "spec spec"; }
+    .panel { position: relative; min-height: 0; border: 1px solid var(--rule-soft); border-radius: 4px; }
+    .panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #p-field { grid-area: field; } #p-stab { grid-area: stab; } #p-spec { grid-area: spec; }
+    .controls { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; }
+    .group { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+    .lab { color: var(--ink-faint); font-size: 11px; letter-spacing: .07em; text-transform: uppercase; }
+    button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; cursor: pointer; border: 1px solid var(--rule); border-radius: 3px; padding: .12rem .5rem; white-space: nowrap; }
+    button:hover { border-color: var(--ink); } button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    button[aria-pressed="true"] { background: var(--on, var(--amber)); color: #1a1200; border-color: var(--on, var(--amber)); }
+    button .w { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); margin-left: .35em; } button[aria-pressed="true"] .w { color: #3a2a00; }
+    input[type=range] { accent-color: var(--amber); width: 84px; margin: 0; }
+    .mono { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); min-width: 3em; }
+    .note { margin: 0; font: italic 14px/1.4 var(--serif); color: var(--ink-soft); max-width: 90ch; } .note b { font-style: normal; font-weight: 600; color: var(--ink); }
+    @media (max-width: 560px) { .panels { grid-template-columns: 1fr; grid-template-rows: 1.4fr 1fr 3.8rem; grid-template-areas: "field" "stab" "spec"; } .note { font-size: 13px; } }
+    @media (max-height: 420px) { .note { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="trapinstrument-sketch">
+    <div class="panels">
+      <div class="panel" id="p-field"><canvas id="field" aria-label="the trap: electrodes, field, and the ions of each species"></canvas></div>
+      <div class="panel" id="p-stab"><canvas id="stab" aria-label="the stability diagram with one point per species; drag to set a and q"></canvas></div>
+      <div class="panel" id="p-spec"><canvas id="spec" aria-label="the spectrum of the image current, one line per species; drag to set the tickle tone"></canvas></div>
+    </div>
+    <div class="controls">
+      <div class="group" id="species"><span class="lab">load</span></div>
+      <div class="group"><label class="lab" for="q">q · RF</label><input id="q" type="range" min="0.01" max="1.2" step="0.005" value="0.2"><span class="mono" id="qval">0.20</span></div>
+      <div class="group"><label class="lab" for="a">a · DC</label><input id="a" type="range" min="-0.6" max="0.6" step="0.005" value="0"><span class="mono" id="aval">0.00</span></div>
+      <div class="group"><label class="lab" for="frf">drive Ω</label><input id="frf" type="range" min="3000" max="9000" step="100" value="7000"><span class="mono" id="frfval">7.0 kHz</span></div>
+      <div class="group"><label class="lab" for="cool">cooling</label><input id="cool" type="range" min="0" max="100" value="30"><span class="mono" id="coolval">2.5 s</span></div>
+      <div class="group"><label class="lab" for="tick">tickle</label><input id="tick" type="range" min="0" max="100" value="40"><button id="hold" aria-pressed="false">Hold tone</button></div>
+      <div class="group"><label class="lab" for="micgain">mic</label><input id="micgain" type="range" min="0" max="100" value="50"><button id="mic" aria-pressed="false">Sing to it</button></div>
+      <div class="group">
+        <button id="kick">Kick</button><button id="reload">Reload ions</button><button id="hear" aria-pressed="false">Hear it</button><button id="raw" aria-pressed="false">Raw electrodes</button><button id="pause" aria-pressed="false">Pause</button>
+      </div>
+      <div class="group" id="save"></div>
+    </div>
+    <p class="note" id="caption"></p>
+  </div>
+  <script src="trapinstrument.js"></script>
+  <script type="module">
+import { attachSave, VIEW } from '../../shared/js/ion-save.js';
+    window.ionView = VIEW.axis;
+    window.ionRec = attachSave({ ...window.ionHost, into: document.getElementById('save'), name: 'ion-trap', canvases: () => ['field', 'stab', 'spec'].map(id => document.getElementById(id)) });
+</script>
+</body>
+</html>

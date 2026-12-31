@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ion Cloud</title>
+<meta name="claude:search" content="Ion Cloud is an interactive instrument: a cloud of 30 to 1000 trapped ions, computed as a real Coulomb crystal, floats in 3D. Tap any ion and the crystal rings through its normal modes while the ripple spreads visibly through the cloud. Performances can be recorded as a text score and replayed in the page or with a ChucK script. Choose spherical, planar or needle crystals, change the pitch mapping, decay and microphone placement, and watch the excited spectrum. A physics-based modal synthesizer and sonification toy, like a playable crystal or a Chladni plate made of ions.">
+<link rel="stylesheet" href="css/site.css">
+<script type="importmap">{ "imports": { "three": "../../shared/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<aside id="panel">
+  <header>
+    <h1>Ion Cloud</h1>
+    <p class="sub">A Coulomb crystal of trapped ions. Tap an ion to kick it; the crystal answers through its normal modes. Drag to orbit, scroll to zoom, space for a random tap.</p>
+  </header>
+
+  <section>
+    <label class="row"><span>Crystal</span>
+      <select id="crystal">
+        <option value="sphere">Sphere · 500 ions · β = 1 (shells)</option>
+        <option value="planar">Pancake · 500 ions · β = 16 (one layer)</option>
+        <option value="cigar">Needle · 500 ions · β = 0.02 (zigzag helix)</option>
+        <option value="sphere1000">Sphere · 1000 ions · β = 1 (12 MB)</option>
+        <option value="chain">Chain · 30 ions · β = 0.0025 (James's linear chain)</option>
+      </select>
+    </label>
+    <div id="status" class="status">loading…</div>
+    <div id="audio-status" class="status">audio: starts on your first tap</div>
+  </section>
+
+  <section>
+    <h2>Pitch</h2>
+    <label class="row"><span>Trap frequency ω₀ →</span><input id="f0" type="range" min="30" max="880" step="1"><output id="f0-out"></output></label>
+    <label class="row"><span>Mapping f ∝</span><input id="gamma" type="range" min="0.5" max="2.5" step="0.05"><output id="gamma-out"></output></label>
+    <p class="hint">ω¹ is the physical pitch; ω² doubles every interval and opens the band. Small speakers reproduce little below about 200 Hz: if a crystal sounds thin or silent on a laptop or phone speaker, raise the trap frequency or the exponent. On an iPhone, turn the ringer switch off mute or raise the volume with the side buttons while the page is playing.</p>
+  </section>
+
+  <section>
+    <h2>Ring</h2>
+    <label class="row"><span>Decay</span><input id="tau" type="range" min="0.3" max="12" step="0.1"><output id="tau-out"></output></label>
+    <label class="row"><span>High modes decay</span><input id="delta" type="range" min="-1.5" max="1.5" step="0.05"><output id="delta-out"></output></label>
+    <label class="row"><span>Modes per tap</span><input id="K" type="range" min="32" max="1500" step="32"><output id="K-out"></output></label>
+    <p class="hint">Positive makes high modes die faster, like laser cooling that bites hardest at the top of the band. Modes drop out as they fade; when taps pile up past the oscillator budget, the oldest ring fades out to make room.</p>
+  </section>
+
+  <section>
+    <h2>Touch &amp; listen</h2>
+    <label class="row"><span>Kick along</span>
+      <select id="kick">
+        <option value="camera">line of sight</option>
+        <option value="z">trap axis z</option>
+        <option value="radial">radially</option>
+        <option value="random">random direction</option>
+      </select>
+    </label>
+    <label class="row"><span>Microphones</span>
+      <select id="mic">
+        <option value="ears">two ear ions (stereo, gold rings)</option>
+        <option value="tapped">the tapped ion itself</option>
+      </select>
+    </label>
+    <label class="row"><span>Ripple gain</span><input id="ripple" type="range" min="0.2" max="6" step="0.1"><output id="ripple-out"></output></label>
+    <label class="row"><span>Low-end lift</span><input id="lift" type="range" min="0" max="1" step="0.05"><output id="lift-out"></output></label>
+    <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="2" step="0.01"><output id="volume-out"></output></label>
+    <p class="hint">Lift raises modes below 1 kHz by (1 kHz / f)^lift, up to six times, so deep modes carry on small speakers. Volume above 100% drives the soft clipper.</p>
+    <div class="toggles">
+      <label><input id="sweep" type="checkbox"> Sweep mode (drag to strum, orbit off)</label>
+      <label><input id="rain" type="checkbox"> Rain (random taps)</label>
+    </div>
+    <div class="buttons"><button id="silence">Silence</button><button id="reset">Reset</button></div>
+  </section>
+
+  <section>
+    <h2>Named modes</h2>
+    <div class="named">
+      <button data-named="comz">centre of mass</button>
+      <button data-named="stretch">stretch</button>
+      <button data-named="egyptian">Egyptian</button>
+      <button data-named="rocking">rocking</button>
+      <button data-named="breathing">breathing</button>
+      <button data-named="quad">quadrupole</button>
+    </div>
+    <p class="hint">The chain modes of James (1998): centre of mass at ω_z, stretch at √3 ω_z, Egyptian at √(29/5) ω_z, rocking in the transverse plane. Each button kicks the whole crystal in that pattern; the readout says which modes actually carry it. In a sphere the stretch becomes the breathing mode at √3 ω₀ and the Egyptian pattern scatters into the quadrupole and octupole families.</p>
+  </section>
+
+  <section>
+    <h2>Record</h2>
+    <div id="save"></div>
+    <div class="buttons"><button id="rec-replay">Replay here</button></div>
+    <div id="rec-status" class="status">nothing recorded yet</div>
+    <label class="row"><span>Modes per event in the text</span>
+      <select id="rec-modes"><option value="64">64</option><option value="128" selected>128</option><option value="256">256</option><option value="0">all</option></select>
+    </label>
+    <div class="buttons"><button id="rec-copy">Copy performance data</button><button id="rec-show">Show</button></div>
+    <div class="buttons"><button id="rec-script">Copy ChucK script</button><a class="link" href="chuck/ioncloud_replay.ck" target="_blank" rel="noopener">open script</a></div>
+    <textarea id="rec-text" hidden spellcheck="false" readonly></textarea>
+  </section>
+
+  <section>
+    <h2>Send to the sphere</h2>
+    <div id="work-id" class="status"></div>
+    <label class="row"><span>Sphere address</span><input id="relay-url" type="url" placeholder="http://192.168.1.10:8787" spellcheck="false"></label>
+    <div class="buttons"><button id="rec-share">Share as file</button><button id="rec-send">Send to sphere</button></div>
+    <div id="send-status" class="status"></div>
+    <p class="hint">Share hands the score to Files, mail or a drive as <code>&lt;work&gt;.ioncloud.txt</code> for the class hand-in. Send posts it to the sphere's relay, which stores it under <code>works/&lt;class&gt;/&lt;work&gt;/score.txt</code> and shows it on the sphere at once. Your work id and the class trap come from the link you opened: <code>?work=cc1-07&amp;class=cc1&amp;crystal=sphere&amp;f0=220&amp;sphere=http://…</code>.</p>
+    <p class="hint">The performance is a text score: each event's time and its modes as frequency, decay rate and stereo gains, loudest first. Save the data as <code>performance.txt</code> beside <code>ioncloud_replay.ck</code> and run <code>chuck ioncloud_replay.ck</code>. Pass a second argument to cap modes per event, e.g. <code>chuck ioncloud_replay.ck:performance.txt:64</code>. The score is <code>IONCLOUD 2</code>: it also lists the ions the recording used with their positions, the camera, the ear ions, each tap's kick direction, and a <code>MOTION</code> block with how those ions move, so a host can rebuild just those ions for sound and drawing (reader: <code>js/ioncloud-score.js</code>). Drawing strokes follow the events as a <code>STROKES</code> block; ChucK cannot draw, so the script replays them in time as OSC messages (<code>/ioncloud/stroke/begin</code>, <code>point</code>, <code>end</code>) on port 6449 for another program to draw. Recordings live only in this open page.</p>
+  </section>
+
+  <section class="about">
+    <h2>The spectrum strip</h2>
+    <p>Every tick at the bottom is one normal mode. Hover to read it, click to hear that mode alone and watch its shape move the cloud, drag across a band to set a mode window: taps, strums, rain and the named-mode buttons then play only the modes inside it. Double-click the strip or press Esc to clear the window.</p>
+  </section>
+
+  <section class="about">
+    <h2>What you are hearing</h2>
+    <p>Each crystal is the energy minimum of N ions (30 to 1000) in a harmonic trap with Coulomb repulsion, solved offline. Its 3N normal modes (frequencies and shapes) are stored in the page. A tap is a velocity kick on one ion, projected onto the modes; each mode then rings as a decaying sine at its own frequency, heard at the microphone ions. β is the squared ratio of axial to radial trap frequency.</p>
+    <p>The mode shapes move the dots. Rotations of a symmetric crystal cost no energy, so those zero-frequency modes are left silent.</p>
+  </section>
+</aside>
+
+<button id="toggle-panel" title="Show or hide controls">☰</button>
+<div id="stat" class="stat">tap the cloud</div>
+<div id="window-status" class="stat window"></div>
+<canvas id="spectrum"></canvas>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

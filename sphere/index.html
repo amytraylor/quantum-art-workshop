@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One plate sphere</title>
+<meta name="claude:search" content="A dark listening sphere that opens one recording from an ion trap instrument, rebuilds the ions it used on a plate, and plays its sound, movement and drawing from that spot around you. Open a recording, choose where it sits, change its pitch, spread and ring while it plays, look around by dragging or tilting, and send it to a phone with a QR code. Spatial sound player, ion trap recording viewer, collective sphere prototype.">
+<link rel="icon" href="data:,">
+<style>
+:root,:root[data-theme]{color-scheme:dark;--bg:#000;--ink:#f3f0fa;--soft:#b9b5ad;--line:#34343f;--peri:#a5b3e8;--amber:#e1903e;--rose:#d17089}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Georgia,"Times New Roman",serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}
+button,select,input,textarea,label,output,.ui{font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
+#stage{position:relative;overflow:hidden}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+header{position:absolute;left:16px;top:14px;right:16px;pointer-events:none;max-width:34rem}
+h1{font-size:clamp(24px,4.5vw,36px);line-height:1.05;font-weight:500;margin:0 0 6px}
+#about{color:var(--soft);margin:0}
+#note{position:absolute;left:16px;right:16px;bottom:10px;margin:0;color:var(--ink);text-shadow:0 0 6px #000,0 0 6px #000;pointer-events:none}
+footer{border-top:1px solid var(--line);background:#0b0b10;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.places{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,40vw),1fr));gap:2px 20px}
+label{color:var(--soft);display:grid;grid-template-columns:1fr auto}
+output{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--peri)}
+button,select{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#17171f;color:var(--ink);cursor:pointer}
+button.main{background:var(--amber);border-color:var(--amber);color:#160b00;font-weight:600;min-width:84px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--peri);outline-offset:2px}
+dialog{background:#101017;color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:20px}
+dialog::backdrop{background:#000b}
+dialog h2{margin:0 0 8px;font-size:22px;font-weight:500}
+dialog p{color:var(--soft);margin:0 0 12px}
+textarea{width:100%;height:110px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px;margin:4px 0 12px}
+#qr{display:block;width:min(260px,100%);background:#fff;border-radius:8px;margin:0 auto 12px;image-rendering:pixelated}
+#link{overflow-wrap:anywhere;color:var(--peri)}
+.err{color:#ffb0c2!important}
+@media(max-width:520px){#about{font-size:14px}footer .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}footer button{padding:6px 8px;font-size:14px}#tilt{grid-column:1/-1}input[type=range]{height:26px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="The sphere seen from its centre, with one plate of ions. Drag or use the arrow keys to look around."></canvas>
+  <header><h1>One recording on the sphere</h1><p id="about">Loading the example recording…</p></header>
+  <p id="note" class="ui" role="status" aria-live="polite"></p>
+</div>
+<footer>
+  <div class="row">
+    <button id="play" class="main" disabled>Play</button>
+    <button id="open">Open a recording</button>
+    <button id="phone">Open on a phone</button>
+    <button id="face">Face the plate</button>
+    <button id="mode" aria-pressed="false">See from outside</button>
+    <button id="reset" disabled>Original sound</button>
+    <button id="tilt" hidden>Look by moving the phone</button>
+  </div>
+  <div class="places">
+    <label for="pitch">Pitch <output id="pitch-o"></output><input id="pitch" type="range" step="any"></label>
+    <label for="spread">Spread <output id="spread-o"></output><input id="spread" type="range" step="any"></label>
+    <label for="ring">Ring <output id="ring-o"></output><input id="ring" type="range" step="any"></label>
+    <label for="bearing">Around you <output id="bearing-o"></output><input id="bearing" type="range" min="-180" max="180" step="1" value="0"></label>
+    <label for="height">Height <output id="height-o"></output><input id="height" type="range" min="-80" max="80" step="1" value="0"></label>
+  </div>
+</footer>
+
+<dialog id="dlg-open" aria-labelledby="t-open">
+  <h2 id="t-open">Open a recording</h2>
+  <p>Record something in any of the ion trap tools or the timeline and save the recording for the sphere. Choose that text file here, or paste it. Sound files won’t open, because the sphere plays from the recording’s numbers. It stays in this browser unless you send it to a phone.</p>
+  <div class="row" style="margin-bottom:12px"><button id="pick">Choose a file</button><select id="example" aria-label="Try an example"><option value="">Try an example</option><option value="ion-cloud-sphere">Ion Cloud, sphere</option><option value="ion-cloud">Ion Cloud, chain</option><option value="ion-chain">Ion Chain</option><option value="ion-trap">Ion Trap</option><option value="paul-trap">Paul Trap</option><option value="sway-and-breathing">Sway and Breathing</option><option value="joints-ions">Timeline</option></select></div>
+  <input id="file" type="file" accept=".txt,text/plain" hidden>
+  <label for="paste">Or paste the recording</label>
+  <textarea id="paste" spellcheck="false" placeholder="IONCLOUD 2 …"></textarea>
+  <p id="open-err" class="err" role="alert" hidden></p>
+  <div class="row"><button id="use" class="main">Open pasted</button><button data-close>Cancel</button></div>
+</dialog>
+<dialog id="dlg-phone" aria-labelledby="t-phone">
+  <h2 id="t-phone">Open on a phone</h2>
+  <p id="phone-msg" role="status"></p>
+  <canvas id="qr" role="img" aria-label="QR code for this plate" hidden></canvas>
+  <p id="link" class="ui" hidden></p>
+  <div class="row"><button id="copy" hidden>Copy link</button><button data-close>Close</button></div>
+</dialog>
+
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/plate.js"></script>
+</body>
+</html>

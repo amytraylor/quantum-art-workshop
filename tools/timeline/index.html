@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Joints and ions timeline</title>
+<meta name="claude:search" content="A multi-track timeline editor in the manner of Audacity, where tracks are not only audio. An ion trap track is the Sway and Breathing simulation of 2 to 7 trapped ions: pick an axial or sideways normal mode, layer modes, set the sideways trap strength, amplitude and leak, pluck or strike the chain, and watch the ions move in the lane while their tones play. Audio files show as waveforms; body-movement files show as multi-channel signal; held poses from yoga, ballet and Bharatanatyam sit on a pose track as labelled blocks. Play, select, zoom, and save the project as JSON.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: toolbar on top, track headers left, lanes centre, inspector right; one screen, no page scroll */
+  --bg:#f3f4f6; --panel:#ffffff; --panel-2:#e9ebef; --line:#cfd3da; --ink:#1c2230; --ink-2:#5b6472;
+  --accent:#1f6f8b;           /* selection, controls */
+  --ion:#c7761c;              /* ion signal */
+  --body:#2f7d5a;             /* body channels (base hue; channels rotate) */
+  --audio:#5a5f6b;            /* audio waveform */
+  --pose:#6b4fa0;             /* pose blocks */
+  --warn:#b5362b;
+  --font-display:"IBM Plex Sans Condensed",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --hdr-w:310px; --insp-w:360px; --ruler-h:30px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#171a20; --panel:#1f232b; --panel-2:#272c36; --line:#3a404c; --ink:#e6e9ee; --ink-2:#9aa3b2;
+  --accent:#5fb2d1; --ion:#e8a04a; --body:#5cc091; --audio:#a2a8b5; --pose:#a58ad8; --warn:#e5665b; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#171a20; --panel:#1f232b; --panel-2:#272c36; --line:#3a404c; --ink:#e6e9ee; --ink-2:#9aa3b2;
+  --accent:#5fb2d1; --ion:#e8a04a; --body:#5cc091; --audio:#a2a8b5; --pose:#a58ad8; --warn:#e5665b; color-scheme:dark; }
+
+*{box-sizing:border-box} html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 var(--font-body);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)} button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.icon{width:34px;padding:4px 0;font-family:var(--font-mono)}
+button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+input[type=number],input[type=text],select{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:3px 6px;min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+#saveBar{padding:6px 16px;background:var(--panel);border-top:1px solid var(--line)}
+@media (max-width:900px){#saveBar{padding-right:128px}}   /* room for the floating Settings button */
+#app{height:100%;display:grid;grid-template-rows:auto 1fr auto auto;grid-template-columns:minmax(0,1fr)}
+#app>*{min-width:0}
+header.bar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header.bar h1{font:600 18px/1 var(--font-display);margin:0 10px 0 0;letter-spacing:.01em}
+.group{display:flex;align-items:center;gap:6px}
+.sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+#clock{font:500 15px var(--font-mono);font-variant-numeric:tabular-nums;min-width:112px;padding:3px 8px;background:var(--panel-2);border-radius:4px}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 7px var(--insp-w);min-height:0}
+.split{background:var(--line);cursor:col-resize;position:relative;z-index:4;transition:background .15s} .split:hover,.split.active{background:var(--accent)}
+#splitHdr{position:absolute;top:0;bottom:0;left:calc(var(--hdr-w) - 3px);width:7px;cursor:col-resize;z-index:5;background:transparent} #splitHdr:hover,#splitHdr.active{background:var(--accent);opacity:.6}
+#main>*{min-width:0}
+#left{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+#scroller{position:relative;overflow:auto;min-height:0;background:var(--bg)}
+#rulerRow{position:sticky;top:0;z-index:3;display:flex;height:var(--ruler-h);background:var(--panel);border-bottom:1px solid var(--line)}
+#rulerRow .hdr{width:var(--hdr-w);flex:none;border-right:1px solid var(--line);display:flex;align-items:center;padding:0 10px;font:12px var(--font-mono);color:var(--ink-2)}
+canvas.ruler{flex:1;min-width:0;display:block;height:100%}
+.row{display:flex;border-bottom:1px solid var(--line);background:var(--panel)}
+.row.selected .hdr{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.hdr{width:var(--hdr-w);flex:none;border-right:1px solid var(--line);padding:6px 8px 6px 10px;display:flex;flex-direction:column;gap:4px;border-left:4px solid var(--c)}
+.hdr .name{font:600 13px var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr .kind{font:11px var(--font-mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+.hdr .ctl{display:flex;gap:4px;align-items:center;margin-top:auto}
+.hdr .ctl button{padding:1px 6px;font:11px var(--font-mono)}
+.hdr .ctl input[type=range]{width:70px}
+.row.compact .hdr{flex-direction:row;align-items:center;gap:6px;padding:0 6px 0 8px;overflow:hidden} .row.compact .hdr .name{flex:1 1 0;min-width:52px;font-size:12px} .row.compact .hdr .kind{flex:0 1 auto;min-width:0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;letter-spacing:0;color:var(--ion)} .row.compact .hdr .ctl{margin:0;flex:none;gap:3px} .row.compact .hdr .ctl input[type=range]{width:52px}
+canvas.lane{flex:1;min-width:0;display:block;cursor:crosshair}
+#overlay{position:absolute;left:var(--hdr-w);top:0;right:0;pointer-events:none;z-index:2}
+#playhead{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--warn);pointer-events:auto;cursor:ew-resize}
+#playhead::before{content:'';position:absolute;top:0;bottom:0;left:-7px;width:14px}
+#playhead::after{content:'';position:absolute;top:0;left:-7px;border:7px solid transparent;border-top:11px solid var(--warn);border-bottom:0;pointer-events:none}
+#overlay{z-index:4}
+#selection{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 18%,transparent);border-left:1px solid var(--accent);border-right:1px solid var(--accent);display:none}
+#empty{padding:40px 24px;color:var(--ink-2);max-width:60ch}
+#inspector{background:var(--panel);overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+#inspector h2{font:600 15px var(--font-display);margin:0}
+#inspector h3{font:500 11px var(--font-mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 0}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,40%);align-items:center;gap:8px;font-size:13px}
+.field.wide{grid-template-columns:1fr}
+.field small,.hint{color:var(--ink-2);font-size:12px}
+.chlist{display:flex;flex:none;flex-direction:column;gap:2px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:12px var(--font-mono)}
+.chlist label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.sw{width:10px;height:10px;border-radius:2px;flex:none}
+footer{display:flex;gap:16px;align-items:center;padding:5px 16px;background:var(--panel);border-top:1px solid var(--line);font:12px var(--font-mono);color:var(--ink-2);min-height:28px}
+footer .msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:16px 18px;max-width:min(560px,92vw);width:100%}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{font:600 17px var(--font-display);margin:0 0 10px}
+dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+textarea{width:100%;min-height:140px;font:12px var(--font-mono);background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px}
+#poseList{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:4px}
+#poseList button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:6px 10px}
+#poseList button:hover{background:var(--panel-2)} #poseList small{color:var(--ink-2);margin-left:6px}
+.menu{position:relative}
+.menu ul{position:absolute;top:100%;left:0;z-index:10;list-style:none;margin:4px 0 0;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);min-width:240px;display:none}
+.menu.open ul{display:block}
+.menu li button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:4px;padding:6px 10px}
+.menu li button:hover{background:var(--panel-2)}
+.menu li small{display:block;color:var(--ink-2);font-size:11px}
+#midiPanel{min-width:300px;padding:8px} #midiPanel li.field{display:block;padding:4px 6px} #midiPanel li.field label{display:block;margin-bottom:4px} #midiPanel select{width:100%} #midiPanel label.check{display:block;padding:6px 6px;font-size:13px} #midiPanel li+li{margin-top:2px}
+.inst{display:grid;grid-template-columns:1fr;gap:4px} .inst .ir{display:flex;align-items:center;gap:8px;font-size:13px} .inst .ir .mn{min-width:110px;color:var(--ink-2)} .inst select{flex:1;min-width:0}
+#chordList{min-width:320px;max-width:520px;max-height:60vh;overflow:auto} #chordList li{display:flex;align-items:center;gap:4px} #chordList li button.pick{flex:1 1 auto;width:auto;min-width:0} #chordList li button.drop{flex:none;width:auto;padding:2px 7px;font-size:11px;color:var(--ink-2)}
+.hidden{display:none !important}
+.modes{display:flex;flex-wrap:wrap;gap:4px} .modes button{padding:2px 8px;font-size:12px;white-space:nowrap} .modes button .w{font-family:var(--font-mono);font-size:11px;color:var(--ink-2);margin-left:.4em} .modes button[aria-pressed="true"] .w{color:#fff}
+.caption{margin:0;font:italic 13px/1.4 Georgia,"Iowan Old Style","Times New Roman",serif;color:var(--ink-2)} .caption b{font-style:normal;font-weight:600;color:var(--ink)}
+
+canvas.ruler,#playhead{touch-action:none} canvas.lane{touch-action:pan-y}
+#inspToggle{display:none}
+/* phone: one column; the inspector is a sheet that slides up over the tracks */
+@media (max-width:760px){
+  :root{--hdr-w:156px}
+  header.bar{gap:6px;padding:6px 8px} header.bar h1{display:none} .sep{display:none}
+  header.bar button{min-height:36px} #clock{min-width:0;font-size:13px;padding:6px 6px}
+  #main{grid-template-columns:minmax(0,1fr)} #splitInsp,#splitHdr{display:none}
+  .row{min-height:36px}
+  .hdr{padding:4px 6px 4px 8px} .hdr .ctl input[type=range]{display:none} .hdr .ctl button{padding:4px 7px;font-size:12px;min-height:28px}
+  .row.compact .hdr .kind{display:none}
+  #inspector{position:fixed;left:0;right:0;bottom:0;max-height:70vh;z-index:20;border-top:1px solid var(--line);border-radius:12px 12px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .2s;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  #inspector.open{transform:none}
+  #inspToggle{display:block;position:fixed;right:10px;bottom:calc(40px + env(safe-area-inset-bottom));z-index:21;background:var(--accent);color:#fff;border-color:var(--accent);padding:8px 14px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  #inspToggle.hidden{display:none}
+  .menu ul{min-width:0;max-width:none} #chordList{min-width:0;max-width:none} #midiPanel{min-width:0}
+  footer{padding:5px 8px;gap:8px} #zoomInfo{display:none}
+  dialog{max-width:96vw}
+  .field{grid-template-columns:minmax(0,1fr) minmax(96px,44%)}
+}
+@media (prefers-reduced-motion:reduce){ *{transition:none !important} }
+</style>
+</head>
+<body>
+<div id="app">
+<header class="bar">
+  <h1>Joints and ions timeline</h1>
+  <div class="group">
+    <button id="btnHome" class="icon" title="Back to the beginning of all tracks (Home)">⏮</button>
+    <button id="btnPlay" class="icon primary" title="Play / pause (space)">▶</button>
+    <button id="btnStop" class="icon" title="Stop, return to start of selection or 0">■</button>
+    <button id="btnLoop" class="icon" title="Loop the selection" aria-pressed="false">⟳</button>
+    <div id="clock">0:00.000</div>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button id="btnZoomOut" class="icon" title="Zoom out">−</button>
+    <button id="btnZoomIn" class="icon" title="Zoom in">+</button>
+    <button id="btnFit" title="Fit project">Fit</button>
+  </div>
+  <div class="sep"></div>
+  <div class="menu" id="addMenu">
+    <button id="btnAdd" class="primary">+ Add track</button>
+    <ul>
+      <li><button data-add="audio">Audio file<small>WAV, MP3, OGG, WebM. Shown as a waveform.</small></button></li>
+      <li><button data-add="body">Body movement file<small>CSV with a time column and numeric channels (angles, landmarks, features).</small></button></li>
+      <li><button data-add="pose">Pose track<small>Held positions from the datasets, or your own images, placed in time.</small></button></li>
+      <li><button data-add="trap">Ion trap<small>Sway and Breathing: 2 to 7 ions in a trap, one trap per track. Pick the mode; the lane shows the ions moving.</small></button></li>
+      <li><button data-add="mic" id="addMic">Record from microphone<small>Only when the page runs outside a sandbox.</small></button></li>
+    </ul>
+  </div>
+  <div class="menu hidden" id="chordMenu">
+    <button id="btnChords">Chords ▾</button>
+    <ul id="chordList"></ul>
+  </div>
+  <div class="menu right" id="midiMenu">
+    <button id="btnMidi">MIDI ▾</button>
+    <ul id="midiPanel">
+      <li class="field"><label for="midiOut">Output <small id="midiStatus">looking for MIDI outputs…</small></label><select id="midiOut"><option value="">none (built-in tones only)</option></select></li>
+      <li class="field"><label for="midiBend">Pitch bend range <small>must match the instrument's setting</small></label><select id="midiBend"><option value="2">±2 semitones (most synths)</option><option value="12">±12 semitones</option><option value="48">±48 semitones (MPE)</option></select></li>
+      <li><label class="check"><input type="checkbox" id="midiSampled"> Play sampled instruments in the page<small>Loads each chosen General MIDI instrument from the web (soundfont-player with the MusyngKite samples). Needs a network connection.</small><small id="sampStatus"></small></label></li>
+      <li class="field"><label for="midiSpace">Space <small>where each ion's share of a mode is heard</small></label><select id="midiSpace"><option value="stereo">stereo by ion position: left to right along the chain, opposite motion in opposite phase</option><option value="binaural">binaural: headphones; each ion placed in front of you with head-related filters</option><option value="mono">mono: one voice per mode</option><option value="room">room: one loudspeaker per ion, in a line (needs an audio interface with that many outputs; otherwise folded to stereo)</option></select></li>
+      <li class="field"><label for="binWhere">Listening from <small>binaural only</small></label><select id="binWhere"><option value="inside">inside the chain, at its centre (every mode audible)</option><option value="front">in front of the chain, two spacings back (breathing and Egyptian nearly cancel on axis, as they would in a room)</option><option value="end">at one end of the chain, looking along it</option></select></li>
+      <li class="field"><label for="roomK">Room speakers <small id="roomInfo">in a line, left to right; each ion goes to the nearest</small></label><input type="number" id="roomK" min="2" max="16" value="5"></li>
+      <li class="field"><label for="midiBuiltin">Built-in sound <small>made by the page itself, no network needed</small></label><select id="midiBuiltin"><option value="inst">synthesized instruments (by the chosen program)</option><option value="sine">sine waves (the simulation's sound)</option><option value="off">off: only the MIDI port or the samples</option></select></li>
+      <li><button id="midiExport">Export MIDI file (.mid)<small>Every trap and chord as notes with pitch bend, one channel per mode, expression following the decay. Opens in any DAW.</small></button></li>
+      <li><button id="midiPanic">All notes off</button></li>
+    </ul>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button id="btnProject">Project…</button>
+  </div>
+</header>
+
+<div id="main">
+  <div id="left">
+  <div id="scroller">
+    <div id="rulerRow"><div class="hdr" id="rulerCorner">time</div><canvas class="ruler" id="ruler"></canvas><div id="splitHdr" title="Drag to resize the track headers"></div></div>
+    <div id="rows"></div>
+    <div id="empty" class="hidden">No tracks yet. Use <b>Add track</b> to bring in an audio file, a body-movement file, a pose track, or an ion trap.</div>
+    <div id="overlay"><div id="selection"></div><div id="playhead"></div></div>
+  </div>
+  </div>
+  <div class="split" id="splitInsp" title="Drag to resize the inspector"></div>
+  <aside id="inspector"><h2>Nothing selected</h2><p class="hint">Click a track header to edit it here.</p></aside>
+</div>
+<button id="inspToggle" class="hidden" aria-controls="inspector" aria-expanded="false">Settings ▴</button>
+<div id="saveBar" aria-label="Record and save"></div>
+<footer><span class="msg" id="msg">Ready.</span><span id="zoomInfo"></span><span id="durInfo"></span></footer>
+</div>
+
+<input type="file" id="fileAudio" accept="audio/*" class="hidden">
+<input type="file" id="fileBody" accept=".csv,text/csv,.json" class="hidden">
+<input type="file" id="fileImage" accept="image/*" class="hidden">
+<input type="file" id="fileProject" accept=".json,application/json" class="hidden">
+<input type="file" id="filePoses" accept=".json,application/json" class="hidden">
+
+<dialog id="dlgPose">
+  <h2>Add a held pose</h2>
+  <div class="field"><label for="poseTradition">Tradition</label><select id="poseTradition"></select></div>
+  <div class="field"><label for="poseFilter">Search</label><input type="text" id="poseFilter" placeholder="name"></div>
+  <div id="poseList"></div>
+  <div class="field" style="margin-top:8px"><label for="poseDur">Hold duration (s)</label><input type="number" id="poseDur" value="4" min="0.1" step="0.5"></div>
+  <p class="hint" id="poseHint">The pose is placed at the playhead.</p>
+  <div class="actions"><button id="poseOwnImage">Use my own image instead</button><button id="poseClose">Close</button></div>
+</dialog>
+
+<dialog id="dlgProject">
+  <h2>Project</h2>
+  <p class="hint">The project is JSON: tracks, their settings, body channels, pose placements and ion trap settings. Audio files are referenced by name and must be added again after loading.</p>
+  <div class="actions" style="justify-content:flex-start;margin:0 0 8px">
+    <button id="projCopy">Copy project JSON</button>
+    <button id="projDownload">Download</button>
+    <button id="projLoadFile">Load from file…</button>
+    <button id="projLoadText">Load from text below</button>
+    <button id="projMidi">Export MIDI file</button>
+    <button id="projRoom">Record room mix (WAV, one channel per speaker)…</button>
+  </div>
+  <textarea id="projText" placeholder="Paste project JSON here"></textarea>
+  <div class="actions"><button id="projClose">Close</button></div>
+</dialog>
+
+<script>
+'use strict';
+// ------------------------------------------------------------------ state
+const SR = 48000;
+const state = { tracks: [], t0: 0, pps: 40, playhead: 0, sel: null, playing: false, loop: false, duration: 60, selected: null, multi: [], chords: [] };   // chords: the named chord definitions, each carrying its traps' parameters
+let audioCtx = null, masterOut = null, mixOut = null, roomOut = null, roomTap = null, roomFold = null, roomRec = null, playStartCtx = 0, playStartPos = 0, activeNodes = [], raf = 0;
+let poseDB = null;   // {rom, poses}
+let downloadsNS = null;
+let nextId = 1;
+const $ = s => document.querySelector(s);
+const rows = $('#rows'), scroller = $('#scroller'), overlay = $('#overlay'), playheadEl = $('#playhead'), selEl = $('#selection');
+// in the artifact viewer the Download button works only through the downloads capability; outside it the plain download works
+try { if (window.claude && typeof window.claude.use === 'function') { document.getElementById('projDownload').classList.add('hidden'); Promise.resolve(window.claude.use('downloads')).then(ns => { downloadsNS = ns; if (ns) document.getElementById('projDownload').classList.remove('hidden'); }).catch(() => {}); } } catch (e) { }
+const CH_HUES = [152, 200, 28, 275, 0, 95, 330, 48, 230, 180];
+const inSandbox = (() => { try { return window.self !== window.top && !navigator.mediaDevices; } catch (e) { return true; } })();
+
+function msg(s, bad) { const m = $('#msg'); m.textContent = s; m.style.color = bad ? 'var(--warn)' : ''; }
+function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(3).padStart(6, '0')}`; }
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function laneWidth() { return scroller.clientWidth - parseInt(cssVar('--hdr-w')); }
+function trackEnd(t) {
+  if (t.type === 'audio') return t.offset + t.buffer.duration;
+  if (t.type === 'trap') return t.offset + t.params.duration;
+  if (t.type === 'chord') return t.offset + Math.max(1, ...t.parts.map(p => p.params.duration));
+  if (t.type === 'body') return t.offset + (t.t.length ? t.t[t.t.length - 1] : 0);
+  if (t.type === 'pose') return t.items.reduce((m, it) => Math.max(m, t.offset + it.time + it.duration), t.offset);
+  return 0;
+}
+function recomputeDuration() {
+  state.duration = Math.max(30, ...state.tracks.map(trackEnd)) + 2;
+  $('#durInfo').textContent = 'length ' + fmt(state.duration);
+}
+
+// ------------------------------------------------------------------ peaks for sampled signals
+function peaksOf(samples, block = 256) {
+  const n = Math.ceil(samples.length / block), mn = new Float32Array(n), mx = new Float32Array(n);
+  for (let b = 0; b < n; b++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = b * block, e = Math.min(samples.length, i + block); i < e; i++) { const v = samples[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    mn[b] = lo; mx[b] = hi;
+  }
+  return { block, mn, mx };
+}
+function monoOf(buffer) {
+  const n = buffer.length, out = new Float32Array(n), c = buffer.numberOfChannels;
+  for (let ch = 0; ch < c; ch++) { const d = buffer.getChannelData(ch); for (let i = 0; i < n; i++) out[i] += d[i] / c; }
+  return out;
+}
+
+// ------------------------------------------------------------------ drawing
+function drawWave(ctx, samples, sr, peaks, offset, w, h, color, gain) {
+  const mid = h / 2, amp = (h / 2 - 3) * gain;
+  ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath();
+  const spp = sr / state.pps;  // samples per pixel
+  if (spp > 2) {
+    for (let x = 0; x < w; x++) {
+      const t = state.t0 + x / state.pps - offset; const s0 = Math.floor(t * sr), s1 = Math.floor((t + 1 / state.pps) * sr);
+      if (s1 <= 0 || s0 >= samples.length) continue;
+      let lo = Infinity, hi = -Infinity;
+      if (spp > peaks.block * 2) {
+        for (let b = Math.max(0, Math.floor(s0 / peaks.block)), be = Math.min(peaks.mn.length, Math.ceil(s1 / peaks.block)); b < be; b++) { if (peaks.mn[b] < lo) lo = peaks.mn[b]; if (peaks.mx[b] > hi) hi = peaks.mx[b]; }
+      } else {
+        for (let i = Math.max(0, s0), e = Math.min(samples.length, s1); i < e; i++) { const v = samples[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      }
+      if (lo === Infinity) continue;
+      ctx.moveTo(x + .5, mid - hi * amp); ctx.lineTo(x + .5, mid - lo * amp + 1);
+    }
+  } else {
+    let first = true;
+    const i0 = Math.max(0, Math.floor((state.t0 - offset) * sr)), i1 = Math.min(samples.length, Math.ceil((state.t0 + w / state.pps - offset) * sr) + 1);
+    for (let i = i0; i < i1; i++) { const x = (i / sr + offset - state.t0) * state.pps, y = mid - samples[i] * amp; if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+  }
+  ctx.stroke();
+}
+function drawGrid(ctx, w, h) {
+  ctx.strokeStyle = cssVar('--line'); ctx.lineWidth = 1; ctx.globalAlpha = .6;
+  const step = tickStep(); ctx.beginPath();
+  for (let t = Math.ceil(state.t0 / step) * step; t < state.t0 + w / state.pps; t += step) { const x = Math.round((t - state.t0) * state.pps) + .5; ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+  ctx.stroke(); ctx.globalAlpha = 1;
+}
+function tickStep() {
+  const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  for (const s of steps) if (s * state.pps >= 70) return s;
+  return 600;
+}
+function drawRuler() {
+  const c = $('#ruler'), dpr = devicePixelRatio || 1, w = laneWidth(), h = parseInt(cssVar('--ruler-h'));
+  c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h); ctx.fillStyle = cssVar('--ink-2'); ctx.strokeStyle = cssVar('--line'); ctx.font = '11px ' + cssVar('--font-mono');
+  const step = tickStep(), sub = step / 5; ctx.beginPath();
+  for (let t = Math.ceil(state.t0 / sub) * sub; t < state.t0 + w / state.pps; t += sub) {
+    const x = Math.round((t - state.t0) * state.pps) + .5, major = Math.abs(t / step - Math.round(t / step)) < 1e-6;
+    ctx.moveTo(x, h); ctx.lineTo(x, major ? h - 12 : h - 5);
+    if (major) ctx.fillText(step < 1 ? t.toFixed(2) + 's' : fmt(t).replace(/\.\d+$/, ''), x + 3, 12);
+  }
+  ctx.stroke();
+}
+function drawTrack(t) {
+  const c = t.canvas, dpr = devicePixelRatio || 1, w = laneWidth(), h = rowHeight(t);
+  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  c.style.width = w + 'px'; c.style.height = h + 'px';
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  drawGrid(ctx, w, h);
+  if (t.type !== 'trap') { const x0 = (t.offset - state.t0) * state.pps, x1 = (trackEnd(t) - state.t0) * state.pps; ctx.fillStyle = t.color; ctx.globalAlpha = .06; ctx.fillRect(Math.max(0, x0), 0, Math.min(w, x1) - Math.max(0, x0), h); ctx.globalAlpha = 1; }
+  if (t.type === 'audio') { ctx.strokeStyle = cssVar('--line'); ctx.beginPath(); ctx.moveTo(0, h / 2 + .5); ctx.lineTo(w, h / 2 + .5); ctx.stroke(); drawWave(ctx, t.mono, t.buffer.sampleRate, t.peaks, t.offset, w, h, t.mute ? cssVar('--ink-2') : t.color, t.gain); }
+  else if (t.type === 'trap') drawTrap(ctx, t, w, h);
+  else if (t.type === 'chord') drawChord(ctx, t, w, h);
+  else if (t.type === 'body') drawBody(ctx, t, w, h);
+  else if (t.type === 'pose') drawPose(ctx, t, w, h);
+}
+function drawBody(ctx, t, w, h) {
+  const shown = t.channels.filter(c => c.shown); if (!t.t.length || !shown.length) { ctx.fillStyle = cssVar('--ink-2'); ctx.font = '12px ' + cssVar('--font-body'); ctx.fillText('No channels shown. Pick channels in the inspector.', 10, 18); return; }
+  const tArr = t.t, n = tArr.length, tv0 = state.t0 - t.offset, tv1 = state.t0 + w / state.pps - t.offset;
+  let i0 = bisect(tArr, tv0) - 1, i1 = bisect(tArr, tv1) + 1; i0 = Math.max(0, i0); i1 = Math.min(n, i1);
+  const stride = Math.max(1, Math.floor((i1 - i0) / (w * 2)));
+  for (const ch of shown) {
+    ctx.strokeStyle = ch.color; ctx.lineWidth = 1.2; ctx.beginPath(); let first = true;
+    const rng = (ch.max - ch.min) || 1;
+    for (let i = i0; i < i1; i += stride) {
+      const v = ch.values[i]; if (!isFinite(v)) { first = true; continue; }
+      const x = (tArr[i] + t.offset - state.t0) * state.pps, y = h - 4 - ((v - ch.min) / rng) * (h - 8);
+      if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // channel legend
+  ctx.font = '10px ' + cssVar('--font-mono'); let lx = 6;
+  for (const ch of shown.slice(0, 8)) { ctx.fillStyle = ch.color; ctx.fillRect(lx, 4, 8, 8); ctx.fillStyle = cssVar('--ink-2'); ctx.fillText(ch.name, lx + 11, 12); lx += 11 + ctx.measureText(ch.name).width + 10; if (lx > w - 60) break; }
+}
+function bisect(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
+function drawPose(ctx, t, w, h) {
+  ctx.font = '12px ' + cssVar('--font-display');
+  for (const it of t.items) {
+    const x = (t.offset + it.time - state.t0) * state.pps, bw = Math.max(2, it.duration * state.pps);
+    if (x + bw < 0 || x > w) continue;
+    ctx.fillStyle = t.color; ctx.globalAlpha = it === t.dragging ? .5 : .22; ctx.fillRect(x, 3, bw, h - 6); ctx.globalAlpha = 1;
+    ctx.strokeStyle = t.color; ctx.strokeRect(x + .5, 3.5, bw - 1, h - 7);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, 3, bw, h - 6); ctx.clip();
+    if (it.img && it.img.complete && it.img.naturalWidth) {
+      const ih = h - 12, iw = ih * it.img.naturalWidth / it.img.naturalHeight; ctx.drawImage(it.img, x + 4, 6, iw, ih);
+      ctx.fillStyle = cssVar('--ink'); ctx.fillText(it.label, x + 8 + iw, 15);
+      if (it.sub) { ctx.fillStyle = cssVar('--ink-2'); ctx.font = '10px ' + cssVar('--font-mono'); ctx.fillText(it.sub, x + 8 + iw, 28); ctx.font = '12px ' + cssVar('--font-display'); }
+    } else {
+      ctx.fillStyle = cssVar('--ink'); ctx.fillText(it.label, x + 5, 15);
+      if (it.sub && h >= 70) { ctx.fillStyle = cssVar('--ink-2'); ctx.font = '10px ' + cssVar('--font-mono'); ctx.fillText(it.sub, x + 5, 27); ctx.font = '12px ' + cssVar('--font-display'); }
+      if (it.F7 && h >= 50) { const keys = Object.keys(it.F7), bwid = 4, gap = 1, top = h >= 70 ? 32 : 20, gh = h - 6 - top; let gx = x + 5;
+        for (const k of keys) { const v = Math.min(1.5, it.F7[k]); ctx.fillStyle = v >= 1 ? cssVar('--warn') : t.color; ctx.fillRect(gx, h - 6 - v / 1.5 * gh, bwid, v / 1.5 * gh); gx += bwid + gap; } }
+    }
+    ctx.restore();
+  }
+  if (!t.items.length) { ctx.fillStyle = cssVar('--ink-2'); ctx.font = '12px ' + cssVar('--font-body'); ctx.fillText('Empty pose track. Select it and add held poses from the datasets or your own images.', 10, 18); }
+}
+function drawAll() { drawRuler(); for (const t of state.tracks) drawTrack(t); updateOverlay(); $('#zoomInfo').textContent = state.pps.toFixed(1) + ' px/s'; }
+function updateOverlay() {
+  overlay.style.height = Math.max(scroller.scrollHeight, scroller.clientHeight) + 'px';
+  const x = (state.playhead - state.t0) * state.pps; playheadEl.style.left = x + 'px'; playheadEl.style.display = x < 0 || x > laneWidth() ? 'none' : '';
+  if (state.sel) { const a = (state.sel[0] - state.t0) * state.pps, b = (state.sel[1] - state.t0) * state.pps; selEl.style.display = ''; selEl.style.left = Math.max(0, a) + 'px'; selEl.style.width = Math.max(0, Math.min(laneWidth(), b) - Math.max(0, a)) + 'px'; } else selEl.style.display = 'none';
+  $('#clock').textContent = fmt(state.playhead);
+}
+
+// ------------------------------------------------------------------ rows / headers
+function layout() {
+  const ids = new Set(state.tracks.map(t => t.id));
+  for (const el of [...rows.children]) if (!ids.has(+el.dataset.id)) el.remove();
+  state.tracks.forEach((t, i) => {
+    let row = rows.querySelector(`.row[data-id="${t.id}"]`);
+    if (!row) {
+      row = document.createElement('div'); row.className = 'row'; row.dataset.id = t.id;
+      row.innerHTML = `<div class="hdr"><div class="name"></div><div class="kind"></div><div class="ctl">
+        <button class="m" title="Mute">M</button><button class="s" title="Solo">S</button>
+        <input type="range" class="g" min="0" max="4" step="0.01" title="Track volume (×)"><button class="x" title="Remove track">✕</button></div></div><canvas class="lane"></canvas>`;
+      t.canvas = row.querySelector('canvas');
+      row.querySelector('.hdr').addEventListener('click', e => { if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') { selectTrack(t, e.ctrlKey || e.metaKey || e.shiftKey); if (isPhone()) sheetOpen(true); } });
+      row.querySelector('.m').addEventListener('click', () => { t.mute = !t.mute; layout(); drawTrack(t); applyGains(); });
+      row.querySelector('.s').addEventListener('click', () => { t.solo = !t.solo; layout(); applyGains(); });
+      row.querySelector('.g').addEventListener('input', e => { t.gain = +e.target.value; applyGains(); drawTrack(t); });
+      row.querySelector('.x').addEventListener('click', () => removeTrack(t));
+      bindLane(t);
+      rows.appendChild(row);
+    }
+    if (rows.children[i] !== row) rows.insertBefore(row, rows.children[i]);
+    row.style.setProperty('--c', t.color); row.classList.toggle('selected', state.selected === t || state.multi.includes(t));
+    row.querySelector('.name').textContent = t.name; row.querySelector('.kind').textContent = rowHeight(t) < 64 && (t.type === 'trap' || t.type === 'chord') ? kindShort(t) : kindLabel(t); row.querySelector('.kind').title = kindLabel(t);
+    row.querySelector('.m').setAttribute('aria-pressed', !!t.mute); row.querySelector('.s').setAttribute('aria-pressed', !!t.solo);
+    row.querySelector('.g').value = t.gain; row.style.height = rowHeight(t) + 'px'; row.classList.toggle('compact', rowHeight(t) < 64);
+    const audible = t.type === 'audio' || t.type === 'trap' || t.type === 'chord'; row.querySelector('.g').classList.toggle('hidden', !audible); row.querySelector('.m').classList.toggle('hidden', !audible); row.querySelector('.s').classList.toggle('hidden', !audible);
+  });
+  $('#empty').classList.toggle('hidden', state.tracks.length > 0);
+  recomputeDuration();
+}
+function kindLabel(t) {
+  if (t.type === 'audio') return `audio · ${t.buffer.numberOfChannels}ch ${(t.buffer.sampleRate / 1000).toFixed(1)}k`;
+  if (t.type === 'trap') return trapLabel(t);
+  if (t.type === 'chord') return `chord · ${t.parts.length} traps · ` + modeListOf(t.parts.map(u => u.params));
+  if (t.type === 'body') return `body · ${t.channels.length} ch · ${t.t.length} samples`;
+  if (t.type === 'pose') return `poses · ${t.items.length} held`;
+  return t.type;
+}
+function sheetOpen(open) { const el = $('#inspector'), b = $('#inspToggle'); el.classList.toggle('open', open); b.setAttribute('aria-expanded', open); b.textContent = open ? 'Close ▾' : 'Settings ▴'; }
+function selectTrack(t, extend) {
+  if (extend) { if (state.multi.includes(t)) state.multi = state.multi.filter(x => x !== t); else state.multi = [...state.multi, t]; if (!state.multi.includes(state.selected) && state.selected) state.multi = [state.selected, ...state.multi]; state.selected = state.multi[state.multi.length - 1] || t; }
+  else { state.selected = t; state.multi = [t]; }
+  layout(); renderInspector();
+}
+function kindShort(t) { return t.type === 'chord' ? modeListOf(t.parts.map(u => u.params)) : trapShort(t); }
+function removeTrack(t) { for (const u of unitsOf(t)) trapHear(u, false); state.tracks = state.tracks.filter(x => x !== t); state.multi = state.multi.filter(x => x !== t); if (state.selected === t) state.selected = null; layout(); renderInspector(); drawAll(); if (state.playing) restartPlayback(); }
+const isPhone = () => matchMedia('(max-width:760px)').matches;
+const rowHeight = t => isPhone() ? Math.max(t.height, 36) : t.height;
+function addTrack(t) { t.id = nextId++; t.gain = t.gain ?? 1; t.offset = t.offset ?? 0; t.height = t.height ?? (t.type === 'body' ? 120 : t.type === 'trap' ? 20 : t.type === 'chord' ? 20 * t.parts.length : 90); state.tracks.push(t); layout(); selectTrack(t); drawAll(); return t; }
+
+// ------------------------------------------------------------------ lane interaction
+function bindLane(t) {
+  const c = t.canvas; let mode = null, start = 0, startOffset = 0, dragItem = null, itemStart = 0;
+  c.addEventListener('pointerdown', e => {
+    const x = e.offsetX, tm = state.t0 + x / state.pps;
+    if (t.type === 'pose') { const it = t.items.find(it => tm >= t.offset + it.time && tm <= t.offset + it.time + it.duration); if (it) { mode = 'item'; dragItem = it; itemStart = it.time; start = tm; t.dragging = it; selectTrack(t); return; } }
+    if (e.shiftKey) { mode = 'offset'; start = tm; startOffset = t.offset; return; }
+    mode = 'sel'; start = tm; state.playhead = tm; state.sel = null; updateOverlay(); if (state.playing) restartPlayback();
+  });
+  window.addEventListener('pointermove', e => {
+    if (!mode) return; const rect = c.getBoundingClientRect(), tm = state.t0 + (e.clientX - rect.left) / state.pps;
+    if (mode === 'sel') { if (Math.abs(tm - start) * state.pps > 3) { state.sel = [Math.min(start, tm), Math.max(start, tm)]; updateOverlay(); } }
+    else if (mode === 'offset') { t.offset = Math.max(0, startOffset + tm - start); layout(); drawTrack(t); }
+    else if (mode === 'item') { dragItem.time = Math.max(0, itemStart + tm - start); drawTrack(t); }
+  });
+  const endDrag = () => { if (mode === 'item') { t.dragging = null; t.items.sort((a, b) => a.time - b.time); drawTrack(t); renderInspector(); } if (mode) { recomputeDuration(); if (mode !== 'sel') { if (state.playing) restartPlayback(); } } mode = null; };
+  window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+}
+// moving the playhead: click or drag on the ruler, drag the line itself, or click the empty space below the tracks
+function scrubTo(clientX) { const left = scroller.getBoundingClientRect().left + parseInt(cssVar('--hdr-w')); state.playhead = Math.max(0, state.t0 + (clientX - left) / state.pps); updateOverlay(); }
+function scrubFrom(e) {
+  e.preventDefault(); const was = state.playing; if (was) pause(); scrubTo(e.clientX);
+  const move = ev => scrubTo(ev.clientX), up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (was) play(); };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+}
+$('#ruler').addEventListener('pointerdown', e => { state.sel = null; scrubFrom(e); });
+playheadEl.addEventListener('pointerdown', scrubFrom);
+scroller.addEventListener('pointerdown', e => { if (e.target === scroller || e.target === rows || e.target === $('#empty')) { const left = scroller.getBoundingClientRect().left + parseInt(cssVar('--hdr-w')); if (e.clientX >= left) { state.sel = null; scrubFrom(e); } } });
+scroller.addEventListener('wheel', e => {
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); const rect = scroller.getBoundingClientRect(), x = e.clientX - rect.left - parseInt(cssVar('--hdr-w')); if (x < 0) return; zoomAt(Math.exp(-e.deltaY * 0.002), x); }
+  else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); const d = (e.deltaX || e.deltaY) / state.pps; state.t0 = Math.max(0, state.t0 + d); drawAll(); }
+}, { passive: false });
+function zoomAt(f, x) { const tAt = state.t0 + x / state.pps; state.pps = Math.min(20000, Math.max(0.5, state.pps * f)); state.t0 = Math.max(0, tAt - x / state.pps); drawAll(); }
+$('#btnZoomIn').addEventListener('click', () => zoomAt(1.5, laneWidth() / 2));
+$('#btnZoomOut').addEventListener('click', () => zoomAt(1 / 1.5, laneWidth() / 2));
+$('#btnFit').addEventListener('click', fit);
+function fit() { recomputeDuration(); state.t0 = 0; state.pps = Math.max(0.5, (laneWidth() - 20) / state.duration); drawAll(); }
+new ResizeObserver(() => drawAll()).observe(scroller);
+// ---- splitters: drag the inspector edge and the track-header edge; widths are remembered
+(function splitters() {
+  const root = document.documentElement, saved = (() => { try { return JSON.parse(localStorage.getItem('ji-widths') || '{}'); } catch (e) { return {}; } })();
+  if (saved.insp) root.style.setProperty('--insp-w', saved.insp + 'px'); if (saved.hdr) root.style.setProperty('--hdr-w', saved.hdr + 'px');
+  const remember = () => { try { localStorage.setItem('ji-widths', JSON.stringify({ insp: parseInt(cssVar('--insp-w')), hdr: parseInt(cssVar('--hdr-w')) })); } catch (e) { } };
+  const bind = (el, apply) => { el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('active'); document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none';
+    const move = ev => { apply(ev.clientX); drawAll(); }, up = () => { el.classList.remove('active'); document.body.style.cursor = ''; document.body.style.userSelect = ''; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); remember(); drawAll(); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); }); };
+  bind($('#splitInsp'), x => { const w = Math.min(window.innerWidth * 0.7, Math.max(200, window.innerWidth - x - 3)); root.style.setProperty('--insp-w', w + 'px'); });
+  bind($('#splitHdr'), x => { const left = scroller.getBoundingClientRect().left, w = Math.min(420, Math.max(110, x - left)); root.style.setProperty('--hdr-w', w + 'px'); });
+})();
+window.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return; if (e.code === 'Space') { e.preventDefault(); togglePlay(); } if (e.key === 'Home') goHome(); });
+
+// ------------------------------------------------------------------ transport
+function ensureCtx() {
+  if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR }); const comp = audioCtx.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.12; masterOut = audioCtx.createGain(); masterOut.gain.value = 1; masterOut.connect(comp); comp.connect(audioCtx.destination); mixOut = comp;
+    // the room bus: one channel per loudspeaker, no compressor; a tap records it, and it reaches the output discretely or folded to stereo
+    roomOut = audioCtx.createGain(); roomOut.channelCount = ROOM_MAX; roomOut.channelCountMode = 'explicit'; roomOut.channelInterpretation = 'discrete';
+    try { roomTap = audioCtx.createScriptProcessor(4096, ROOM_MAX, 1); const sink = audioCtx.createGain(); sink.gain.value = 0; roomOut.connect(roomTap); roomTap.connect(sink); sink.connect(audioCtx.destination);
+      roomTap.onaudioprocess = ev => { if (!roomRec) return; const K = roomRec.K, inp = ev.inputBuffer, chunk = []; for (let c = 0; c < K; c++) chunk.push(new Float32Array(inp.getChannelData(Math.min(c, inp.numberOfChannels - 1)))); roomRec.chunks.push(chunk); roomRec.frames += inp.length; }; } catch (e) { roomTap = null; }
+    roomRoute(); }
+  if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx;
+}
+const ROOM_MAX = 16;
+const roomK = () => Math.max(2, Math.min(ROOM_MAX, midi.roomK | 0));
+const roomSpeakerOf = (t, i) => { const u = t.u, span = Math.max(1e-9, ...u.map(Math.abs)); return u.length === 1 ? Math.round((roomK() - 1) / 2) : Math.round((u[i] / span + 1) / 2 * (roomK() - 1)); };
+const roomPan = k => roomK() === 1 ? 0 : -0.9 + 1.8 * k / (roomK() - 1);
+// where the room bus goes: straight to the device when it has enough outputs, else each speaker folded to its place in stereo
+function roomRoute() {
+  if (!audioCtx) return; const K = roomK(), dest = audioCtx.destination; try { roomOut.disconnect(dest); } catch (e) { } if (roomFold) { try { roomFold.disconnect(); } catch (e) { } roomFold = null; }
+  roomOut.channelCount = K;
+  const direct = dest.maxChannelCount >= K;
+  if (direct) { try { dest.channelCount = K; dest.channelCountMode = 'explicit'; dest.channelInterpretation = 'discrete'; roomOut.connect(dest); } catch (e) { } }
+  if (!direct || !dest.channelCount || dest.channelCount < K) { roomFold = audioCtx.createChannelSplitter(ROOM_MAX); roomOut.connect(roomFold); for (let k = 0; k < K; k++) { const pan = audioCtx.createStereoPanner(); pan.pan.value = roomPan(k); roomFold.connect(pan, k); pan.connect(masterOut); } }
+  const info = $('#roomInfo'); if (info) info.textContent = direct && dest.channelCount >= K ? `this device has ${dest.maxChannelCount} outputs: speakers 1 to ${K} play directly` : `this device has ${dest.maxChannelCount} outputs: the ${K} speakers are folded into stereo here; record the WAV for the real room`;
+}
+const BIN_SPACING = 0.6;   // metres per ion spacing in the listener's room: a free scaling, like the pitch scaling
+function binauralPlace(ctx, pan, t, i) {
+  const u = t.u, mean = u.reduce((a, b) => a + b, 0) / u.length, x = (u[i] - mean) * BIN_SPACING, where = midi.binWhere, L = ctx.listener;
+  const set = (p, v) => { if (p && p.setValueAtTime) p.setValueAtTime(v, ctx.currentTime); else if (typeof p === 'number') { } };
+  if (L.positionX) { set(L.positionX, 0); set(L.positionY, 0); set(L.positionZ, 0); set(L.forwardX, 0); set(L.forwardY, 0); set(L.forwardZ, -1); set(L.upX, 0); set(L.upY, 1); set(L.upZ, 0); } else { L.setPosition(0, 0, 0); L.setOrientation(0, 0, -1, 0, 1, 0); }
+  pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = BIN_SPACING; pan.rolloffFactor = 0.6; pan.maxDistance = 100;
+  // the chain lies along x, the listener faces −z; "front": chain two spacings ahead; "end": listener beyond the chain's left end looking along it; "inside": listener at the chain's centre
+  let px = x, py = 0, pz = -2 * BIN_SPACING;
+  if (where === 'end') { const span = (Math.max(...u) - mean) * BIN_SPACING; px = 0; pz = -(x + span + BIN_SPACING); }
+  else if (where === 'inside') { pz = 0; if (Math.abs(px) < 1e-6) px = 0.05; }
+  if (pan.positionX) { set(pan.positionX, px); set(pan.positionY, py); set(pan.positionZ, pz); } else pan.setPosition(px, py, pz);
+}
+function routeUnit(u) { if (!u.live) return; try { u.live.out.disconnect(); } catch (e) { } try { u.live.merge.disconnect(); } catch (e) { } if (midi.space === 'room') { u.live.merge.connect(u.live.out); u.live.out.connect(roomOut); } else u.live.out.connect(masterOut); }
+function effectiveGain(t) { const anySolo = state.tracks.some(x => x.solo); return (t.mute || (anySolo && !t.solo)) ? 0 : t.gain; }
+function togglePlay() { if (state.playing) pause(); else play(); }
+function play() {
+  const ctx = ensureCtx(); stopNodes();
+  const from = state.playhead; playStartCtx = ctx.currentTime + 0.05; playStartPos = from;
+  for (const t of state.tracks) {
+    let buf = null, sr = SR;
+    if (t.type === 'audio') { buf = t.buffer; sr = t.buffer.sampleRate; }
+    if (!buf) continue;
+    const src = ctx.createBufferSource(); src.buffer = buf; const g = ctx.createGain(); g.gain.value = effectiveGain(t); src.connect(g).connect(masterOut); t.gainNode = g;
+    const rel = from - t.offset;
+    if (rel >= buf.duration) continue;
+    if (rel >= 0) src.start(playStartCtx, rel); else src.start(playStartCtx - rel, 0);
+    activeNodes.push(src);
+  }
+  state.playing = true; $('#btnPlay').textContent = '❚❚';
+  tick();
+}
+function tick() {
+  if (!state.playing) return;
+  state.playhead = playStartPos + (audioCtx.currentTime - playStartCtx);
+  const end = state.loop && state.sel ? state.sel[1] : state.duration;
+  if (state.playhead >= end) { if (state.loop && state.sel) { state.playhead = state.sel[0]; play(); return; } stop(); return; }
+  const x = (state.playhead - state.t0) * state.pps; if (x > laneWidth() - 20) { state.t0 = state.playhead - 40 / state.pps; drawAll(); } else updateOverlay();
+  raf = requestAnimationFrame(tick);
+}
+function stopNodes() { for (const n of activeNodes) { try { n.stop(); } catch (e) { } } activeNodes = []; cancelAnimationFrame(raf); for (const u of trapUnits()) { trapHear(u, false); u.phase = 'idle'; u.liveT0 = performance.now(); } midiAllOff(); }
+function applyGains() { for (const t of state.tracks) if (t.gainNode) t.gainNode.gain.value = effectiveGain(t); trapLiveGains(); }
+function pause() { if (!state.playing) return; state.playhead = playStartPos + (audioCtx.currentTime - playStartCtx); stopNodes(); state.playing = false; $('#btnPlay').textContent = '▶'; updateOverlay(); }
+function stop() { stopNodes(); state.playing = false; $('#btnPlay').textContent = '▶'; state.playhead = state.sel ? state.sel[0] : 0; updateOverlay(); }
+function restartPlayback() { const p = state.playhead; pause(); state.playhead = p; play(); }
+$('#btnPlay').addEventListener('click', togglePlay); $('#btnStop').addEventListener('click', stop);
+function goHome() { const was = state.playing; if (was) pause(); state.playhead = 0; state.t0 = 0; drawAll(); if (was) play(); }
+$('#btnHome').addEventListener('click', goHome);
+$('#btnLoop').addEventListener('click', e => { state.loop = !state.loop; e.currentTarget.setAttribute('aria-pressed', state.loop); });
+
+// ------------------------------------------------------------------ add menu
+const addMenu = $('#addMenu');
+// on a phone a menu drops as a full-width sheet under the toolbar instead of hanging off its button
+function placeMenu(menu) { const ul = menu.querySelector('ul'); if (isPhone()) { const r = menu.getBoundingClientRect(); ul.style.position = 'fixed'; ul.style.left = '8px'; ul.style.right = '8px'; ul.style.top = (r.bottom + 4) + 'px'; ul.style.maxHeight = 'calc(100vh - ' + (r.bottom + 12) + 'px)'; ul.style.overflow = 'auto'; } else ul.removeAttribute('style'); }
+$('#btnAdd').addEventListener('click', e => { e.stopPropagation(); placeMenu(addMenu); addMenu.classList.toggle('open'); });
+document.addEventListener('click', () => addMenu.classList.remove('open'));
+addMenu.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { addMenu.classList.remove('open'); const k = b.dataset.add;
+  if (k === 'audio') $('#fileAudio').click(); else if (k === 'trap') addTrapTrack(); else if (k === 'body') $('#fileBody').click(); else if (k === 'pose') addPoseTrack(); else if (k === 'mic') recordMic(); }));
+if (inSandbox || !navigator.mediaDevices) $('#addMic').parentElement.classList.add('hidden');
+
+$('#fileAudio').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try { const ctx = ensureCtx(); const buf = await ctx.decodeAudioData(await f.arrayBuffer()); addAudioTrack(buf, f.name); msg(`Added audio “${f.name}”, ${buf.duration.toFixed(2)} s.`); }
+  catch (err) { msg(`Could not decode “${f.name}”: ${err.message || err}`, true); }
+});
+function addAudioTrack(buf, name) { const mono = monoOf(buf); return addTrack({ type: 'audio', name, color: cssVar('--audio'), buffer: buf, mono, peaks: peaksOf(mono), fileName: name, offset: state.playhead }); }
+
+async function recordMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); const rec = new MediaRecorder(stream); const chunks = [];
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = async () => { stream.getTracks().forEach(t => t.stop()); const blob = new Blob(chunks, { type: rec.mimeType }); const buf = await ensureCtx().decodeAudioData(await blob.arrayBuffer()); const t = addAudioTrack(buf, 'microphone ' + new Date().toLocaleTimeString()); t.offset = recStart; layout(); drawAll(); msg('Recording added.'); };
+    const recStart = state.playhead; rec.start(); msg('Recording… click Stop to finish.');
+    const stopBtn = $('#btnStop'); const h = () => { rec.stop(); stopBtn.removeEventListener('click', h); }; stopBtn.addEventListener('click', h);
+  } catch (err) { msg('Microphone unavailable here: ' + (err.message || err), true); }
+}
+
+// ------------------------------------------------------------------ body files
+$('#fileBody').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try { const text = await f.text(); const t = f.name.endsWith('.json') ? bodyFromJSON(JSON.parse(text), f.name) : bodyFromCSV(text, f.name); if (t) { t.offset = state.playhead; addTrack(t); msg(`Added body track “${f.name}”: ${t.channels.length} channels, ${t.t.length} samples.`); } }
+  catch (err) { msg(`Could not read “${f.name}”: ${err.message || err}`, true); }
+});
+function bodyFromCSV(text, name) {
+  const lines = text.trim().split(/\r?\n/), head = lines[0].split(',').map(s => s.trim());
+  let ti = head.findIndex(h => /^(t|time|time_s|timestamp)$/i.test(h)); if (ti < 0) ti = 0;
+  const cols = head.map((h, i) => ({ name: h, i })).filter(c => c.i !== ti); const n = lines.length - 1;
+  const tArr = new Float32Array(n), vals = cols.map(() => new Float32Array(n));
+  for (let r = 0; r < n; r++) { const p = lines[r + 1].split(','); tArr[r] = +p[ti]; cols.forEach((c, k) => { vals[k][r] = p[c.i] === undefined || p[c.i] === '' ? NaN : +p[c.i]; }); }
+  if (tArr[0] > 1e9) { const t0 = tArr[0]; for (let r = 0; r < n; r++) tArr[r] -= t0; }   // epoch timestamps
+  const channels = cols.map((c, k) => makeChannel(c.name, vals[k], k));
+  const numeric = channels.filter(c => isFinite(c.min)); numeric.forEach((c, k) => { c.shown = k < 6; });
+  return { type: 'body', name, color: cssVar('--body'), t: tArr, channels: numeric, source: 'csv' };
+}
+function bodyFromJSON(obj, name) {
+  // accepts {t:[...], channels:{name:[...]}} or an array of {t, ...numeric fields}
+  if (Array.isArray(obj)) { const keys = Object.keys(obj[0]).filter(k => k !== 't' && typeof obj[0][k] === 'number'); const tArr = Float32Array.from(obj, r => r.t); const channels = keys.map((k, i) => makeChannel(k, Float32Array.from(obj, r => r[k]), i)); channels.forEach((c, i) => c.shown = i < 6); return { type: 'body', name, color: cssVar('--body'), t: tArr, channels, source: 'json' }; }
+  if (obj.t && obj.channels) { const tArr = Float32Array.from(obj.t); const channels = Object.keys(obj.channels).map((k, i) => makeChannel(k, Float32Array.from(obj.channels[k]), i)); channels.forEach((c, i) => c.shown = i < 6); return { type: 'body', name, color: cssVar('--body'), t: tArr, channels, source: 'json' }; }
+  throw new Error('expected {t, channels} or an array of frames');
+}
+function makeChannel(name, values, k, fixedRange) {
+  let mn = Infinity, mx = -Infinity; for (const v of values) if (isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  if (fixedRange) { mn = fixedRange[0]; mx = fixedRange[1]; } else if (mn === mx) { mn -= 1; mx += 1; }
+  return { name, values, min: mn, max: mx, shown: false, color: `hsl(${CH_HUES[k % CH_HUES.length]} 55% 45%)` };
+}
+
+// ------------------------------------------------------------------ pose tracks
+function addPoseTrack() { addTrack({ type: 'pose', name: 'Held poses', color: cssVar('--pose'), items: [] }); openPoseDialog(); }
+async function loadPoseDB() {
+  if (poseDB) return poseDB;
+  try { const r = await fetch('poses_timeline.json'); if (!r.ok) throw new Error(r.status); poseDB = await r.json(); return poseDB; }
+  catch (e) { msg('The pose dataset could not be fetched here. Load poses_timeline.json from your files.', true); return null; }
+}
+$('#filePoses').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; poseDB = JSON.parse(await f.text()); msg('Pose dataset loaded.'); openPoseDialog(); });
+const dlgPose = $('#dlgPose');
+async function openPoseDialog() {
+  const db = await loadPoseDB(); if (!db) { $('#filePoses').click(); return; }
+  const sel = $('#poseTradition'); const trads = [...new Set(db.poses.map(p => p.tradition))]; sel.innerHTML = trads.map(t => `<option>${t}</option>`).join('');
+  const fill = () => { const q = $('#poseFilter').value.toLowerCase(); $('#poseList').innerHTML = db.poses.filter(p => p.tradition === sel.value && (!q || (p.name + ' ' + p.english + ' ' + p.id).toLowerCase().includes(q))).map(p => `<button data-id="${p.id}">${p.name}<small>${p.english} · ${p.category}</small></button>`).join(''); };
+  sel.onchange = fill; $('#poseFilter').oninput = fill; fill();
+  $('#poseList').onclick = e => { const b = e.target.closest('button'); if (!b) return; placePose(db.poses.find(p => p.id === b.dataset.id)); };
+  $('#poseHint').textContent = `The pose is placed at the playhead (${fmt(state.playhead)}); the playhead then moves to its end.`;
+  dlgPose.showModal();
+}
+function currentPoseTrack() { let t = state.selected && state.selected.type === 'pose' ? state.selected : state.tracks.find(x => x.type === 'pose'); if (!t) t = addTrack({ type: 'pose', name: 'Held poses', color: cssVar('--pose'), items: [] }); return t; }
+function placePose(p) {
+  const t = currentPoseTrack(), dur = +$('#poseDur').value || 4;
+  t.items.push({ time: Math.max(0, state.playhead - t.offset), duration: dur, label: p.name, sub: p.tradition + ' · ' + p.english, poseId: p.id, F1: p.F1, F7: p.F7, img: null, imgSrc: null });
+  t.items.sort((a, b) => a.time - b.time); state.playhead += dur; layout(); drawAll(); renderInspector();
+  $('#poseHint').textContent = `Placed ${p.name}. Next pose goes at ${fmt(state.playhead)}.`;
+}
+$('#poseClose').addEventListener('click', () => dlgPose.close());
+$('#poseOwnImage').addEventListener('click', () => { dlgPose.close(); $('#fileImage').click(); });
+$('#fileImage').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const src = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+  const t = currentPoseTrack(), img = new Image(); img.src = src; img.onload = () => drawTrack(t);
+  t.items.push({ time: Math.max(0, state.playhead - t.offset), duration: +$('#poseDur').value || 4, label: f.name.replace(/\.[^.]+$/, ''), sub: 'image', img, imgSrc: src });
+  t.items.sort((a, b) => a.time - b.time); state.playhead += +$('#poseDur').value || 4; layout(); drawAll(); renderInspector(); msg(`Placed image “${f.name}”.`);
+});
+// ------------------------------------------------------------------ ion trap track
+// A port of "Sway and Breathing — Collective Ion Motion" (collective-ion-motion.html): the normal modes of a
+// chain of N ions in a harmonic trap. Equilibrium by Newton's method on the trap-plus-Coulomb energy; modes are
+// the eigenvectors of its Hessian and their frequencies, in units of the axial trap frequency, the square roots
+// of its eigenvalues (James, Appl. Phys. B 66, 181, 1998). The transverse family comes from the same Hessian and
+// the radial/axial trap-frequency ratio. One trap per track; the lane shows the ions moving, the track plays the
+// mode tones (sway = A2 at 110 Hz). The same controls as the simulation, no others.
+function solve(A, b) { const n = b.length, M = A.map((r, i) => [...r, b[i]]); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;[M[c], M[p]] = [M[p], M[c]]; for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map((r, i) => r[n] / r[i]); }
+function hessian(u) { const N = u.length, A = Array.from({ length: N }, () => new Array(N).fill(0)); for (let i = 0; i < N; i++) { let s = 1; for (let k = 0; k < N; k++) if (k !== i) { const w = 2 / Math.pow(Math.abs(u[i] - u[k]), 3); s += w; A[i][k] = -w; } A[i][i] = s; } return A; }
+function equilibrium(N) { let u = Array.from({ length: N }, (_, i) => (i - (N - 1) / 2) * 1.4); for (let it = 0; it < 200; it++) { const g = u.map((ui, i) => { let f = ui; for (let j = 0; j < N; j++) if (j !== i) { const d = ui - u[j]; f -= Math.sign(d) / (d * d); } return f; }); const dx = solve(hessian(u), g); let mx = 0; for (let i = 0; i < N; i++) { u[i] -= dx[i]; mx = Math.max(mx, Math.abs(dx[i])); } if (mx < 1e-13) break; } return u; }
+function jacobi(A) {
+  const n = A.length, a = A.map(r => r.slice()), V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => +(i === j)));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] * a[i][j];
+    if (off < 1e-22) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(a[p][q]) < 1e-14) continue;
+      const th = 0.5 * Math.atan2(2 * a[p][q], a[q][q] - a[p][p]), c = Math.cos(th), s = Math.sin(th);
+      for (let k = 0; k < n; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < n; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  const modes = a.map((_, i) => ({ w: Math.sqrt(Math.max(a[i][i], 0)), e: V.map(r => r[i]) }));
+  modes.sort((x, y) => x.w - y.w);
+  for (const m of modes) { const k = m.e.reduce((s, v, i) => s + v * i, 0) >= 0 ? 1 : -1; m.e = m.e.map(v => v * k); if (m.e[m.e.length - 1] < 0) m.e = m.e.map(v => -v); }
+  return modes;
+}
+const TRAP_HZ = 110; // the trap frequency, as a tone: the sway plays A2
+const TRAP_LEVEL = 0.8; // peak level of a track's voices at full amplitude (the simulation used 0.22; the master limiter keeps the sum clean)
+const NOTE = f => { const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']; const n = Math.round(12 * Math.log2(f / 440)) + 57; return names[((n % 12) + 12) % 12] + Math.floor(n / 12); };
+const axialName = (k, n) => k === 0 ? 'sway' : k === 1 ? 'breathing' : k === 2 && n === 3 ? 'Egyptian' : `axial ${k + 1}`;
+const radialName = (k, n) => k === 0 ? 'sideways sway' : k === 1 ? (n === 2 ? 'rocking / zigzag' : 'rocking / tilt') : k === n - 1 ? 'zigzag' : `sideways ${k + 1}`;
+const trapNameOf = (t, m) => m.axis === 'axial' ? axialName(m.k, t.params.n) : radialName(m.k, t.params.n);
+const trapLeak = p => (p.leak / 100) ** 2 * 1.6;   // the leak slider, 0..100, as a decay rate
+const trapDecaySeconds = p => trapLeak(p) > 0 ? Math.log(1 / Math.sqrt(1e-3)) / trapLeak(p) / 2.2 : null;   // real seconds until the energy is down to 0.1%, when the tone stops
+function trapAutoLength(t) { const s = trapDecaySeconds(t.params); if (s != null) t.params.duration = Math.max(1, Math.ceil(s * 10) / 10); }   // the block ends when the sound ends; sealed traps keep their set length
+
+function defaultTrapParams() { return { n: 5, ratio: 4, amp: 45, leak: 25, layer: false, sel: 0, weights: null, duration: 30 }; }
+function trapBuild(t, keep = false) {
+  const p = t.params, N = p.n, old = t.modes ? t.modes[p.sel] : null;
+  t.u = equilibrium(N);
+  const axial = jacobi(hessian(t.u));
+  t.critical = Math.sqrt((axial[N - 1].w ** 2 - 1) / 2);
+  t.ratioMin = Math.ceil((t.critical + 0.12) * 100) / 100;   // stay on the stable, straight-chain side of the zigzag transition
+  p.ratio = Math.max(t.ratioMin, p.ratio);
+  t.modes = [...axial.map((m, k) => ({ ...m, k, axis: 'axial' })), ...axial.map((m, k) => ({ ...m, k, axis: 'radial', w: Math.sqrt(p.ratio ** 2 - (m.w ** 2 - 1) / 2) }))];
+  p.sel = old ? (old.axis === 'radial' ? N : 0) + Math.min(old.k, N - 1) : Math.min(Math.max(0, p.sel | 0), t.modes.length - 1);
+  if (!keep || !p.weights || p.weights.length !== t.modes.length) p.weights = null;
+}
+// phases: 'idle' = always moving at full amplitude, silent; 'struck' = the playhead is inside the trap's span, the
+// energy decays and it sounds; 'rest' = decayed out or past its end, still for 10 s, then idle motion resumes.
+// While playing, a trap's clock is the playhead: it is struck when the playhead reaches its start, and it sounds
+// from there until its length runs out or its energy is gone.
+const TRAP_REST_MS = 10000;
+const trackOf = u => u.parent || u;
+function trapStrike(t) { t.liveT0 = performance.now(); if (state.playing) { t.strikeAt = Math.max(0, state.playhead - trackOf(t).offset); t.phase = 'struck'; try { trapHear(t, true); } catch (e) { } } else { t.strikeAt = 0; t.phase = 'idle'; } }
+function trapEnv(t, tau) { return t.phase === 'struck' ? Math.exp(-trapLeak(t.params) * tau) : t.phase === 'rest' ? 0 : 1; }
+function trapAdvance(t) {   // phase changes, checked every frame
+  const now = performance.now(), p = t.params;
+  if (state.playing) {
+    const local = state.playhead - trackOf(t).offset, inside = local >= 0 && local < p.duration;
+    if (inside) {
+      if (t.phase !== 'struck') { t.strikeAt = 0; t.phase = 'struck'; try { trapHear(t, true); } catch (e) { } }
+      const env = trapEnv(t, trapTau(t));
+      if (trapLeak(p) > 0 && env * env < 1e-3) { trapHear(t, false); t.phase = 'rest'; t.restUntil = now + TRAP_REST_MS; }
+      else if (!t.live && env * env >= 1e-3 && t.phase === 'struck') { t.phase = 'idle'; }   // scrubbed back into a sounding region: strike again next frame
+    }
+    else if (t.phase === 'struck') { trapHear(t, false); if (local >= p.duration) { t.phase = 'rest'; t.restUntil = now + TRAP_REST_MS; } else { t.phase = 'idle'; t.liveT0 = now; } }
+  }
+  if (t.phase === 'rest' && now >= t.restUntil) { t.phase = 'idle'; t.liveT0 = now; }
+}
+function trapVoices(t) {
+  const p = t.params;
+  return (p.weights ? t.modes.map((m, k) => ({ m, f: TRAP_HZ * m.w, g: Math.abs(p.weights[k]) })) : [{ m: t.modes[p.sel], f: TRAP_HZ * t.modes[p.sel].w, g: 1 }]).filter(x => x.g > 1e-8);
+}
+
+// ---- built-in instruments: a small synthesizer per General MIDI family, so the chosen instrument is heard with no network.
+// A voice is anything with connect(), start(when) and stop(when); the sine is the simulation's own sound.
+function sineVoice(ctx, f) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; return o; }
+function synthFamily(prog) {
+  if (prog < 8) return 'struck'; if (prog < 16) return 'mallet'; if (prog < 24) return 'organ';
+  if (prog < 32) return prog >= 29 ? 'lead' : 'pluck'; if (prog < 40) return prog >= 38 ? 'lead' : 'bass';
+  if (prog < 48) return prog === 45 || prog === 46 ? 'pluck' : prog === 47 ? 'struck' : 'bowed';
+  if (prog < 52) return 'ensemble'; if (prog < 55) return 'voice'; if (prog < 56) return 'struck';
+  if (prog < 64) return 'brass'; if (prog < 72) return 'reed'; if (prog < 80) return 'flute';
+  if (prog < 88) return 'lead'; if (prog < 104) return 'pad';
+  if (prog < 112) return prog === 109 ? 'reed' : prog === 110 ? 'bowed' : prog === 111 ? 'reed' : 'pluck';
+  return 'struck';
+}
+let noiseBuf = null;
+function noiseSource(ctx) { if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; return n; }
+// A plucked or struck instrument is struck once. Its loudness then follows the trap's energy (the voice gain does that), and
+// its brightness fades at a rate set by the trap's decay, not the string's: the upper partials die first, scaled to decaySec.
+function synthVoice(ctx, f, prog, decaySec = 60) {
+  const fam = synthFamily(prog), mix = ctx.createGain(), parts = [], lfos = [];
+  mix.gain.value = { struck: 2.5, mallet: 2.5, pluck: 4, bass: 3, bowed: 3.5, ensemble: 4.5, voice: 4, brass: 3, reed: 3, flute: 2.5, organ: 2, lead: 4, pad: 7 }[fam] || 3;   // brings each family near the sine's level; the master limiter holds the sum
+  const osc = (type, freq, detune = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = detune; parts.push(o); return o; };
+  const vibrato = (targets, rate, cents) => { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = rate; g.gain.value = cents; l.connect(g); targets.forEach(o => g.connect(o.detune)); lfos.push(l); };
+  const env = (node, attack, level = 1) => { const g = ctx.createGain(); g.gain.value = 0; node.connect(g); g.connect(mix); g._attack = attack; g._level = level; parts.push({ env: g }); return g; };
+  // one pluck: the fundamental holds (the trap's energy shapes it from outside); partial k fades with a time constant of decaySec × dull / (k − 1)
+  const plucked = (n, ampOf, dull, inharm = 0) => { const tot = Array.from({ length: n }, (_, k) => ampOf(k + 1)).reduce((a, b) => a + b, 0); for (let k = 1; k <= n; k++) { const o = osc('sine', f * k * (1 + inharm * k * k)), g = ctx.createGain(); g.gain.value = 0; o.connect(g); g.connect(mix); parts.push({ pluck: g, a: ampOf(k) / tot, tau: k === 1 ? null : Math.max(0.15, decaySec * dull / (k - 1)) }); } };
+  if (fam === 'struck') plucked(6, k => 1 / k ** 1.3, 0.25, 0.0004);
+  else if (fam === 'mallet') plucked(4, k => k === 1 ? 1 : k === 4 ? 0.3 : 0.08, 0.08, 0);
+  else if (fam === 'pluck') plucked(8, k => 1 / k, 0.3);
+  else if (fam === 'bass') plucked(5, k => 1 / k ** 1.2, 0.35);
+  else {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8;
+    if (fam === 'bowed' || fam === 'ensemble') { const n = fam === 'bowed' ? 2 : 3, os = Array.from({ length: n }, (_, i) => osc('sawtooth', f, (i - (n - 1) / 2) * (fam === 'bowed' ? 5 : 9))); os.forEach(o => o.connect(lp)); lp.frequency.value = Math.min(12000, Math.max(900, 4.5 * f)); vibrato(os, 5.5, 6); env(lp, fam === 'bowed' ? 0.15 : 0.35, 0.55 / n); }
+    else if (fam === 'voice') { const o = osc('sawtooth', f); const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(); f1.type = f2.type = 'bandpass'; f1.frequency.value = 650; f1.Q.value = 6; f2.frequency.value = 1100; f2.Q.value = 8; o.connect(f1); o.connect(f2); const sum = ctx.createGain(); sum.gain.value = 1; f1.connect(sum); f2.connect(sum); lp.frequency.value = 2500; sum.connect(lp); vibrato([o], 5, 8); env(lp, 0.25, 1.4); }
+    else if (fam === 'brass') { const o = osc('sawtooth', f); o.connect(lp); lp.frequency.value = 2 * f; lp._sweep = Math.min(12000, 7 * f); env(lp, 0.06, 0.6); }
+    else if (fam === 'reed') { const o = osc('square', f); o.connect(lp); lp.frequency.value = Math.min(10000, 5 * f); vibrato([o], 5, 3); env(lp, 0.05, 0.45); }
+    else if (fam === 'flute') { const w = ctx.createPeriodicWave(new Float32Array([0, 0, 0, 0]), new Float32Array([0, 1, 0.25, 0.1])); const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; parts.push(o); const nz = noiseSource(ctx), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 12; nz.connect(bp); parts.push(nz); const ng = ctx.createGain(); ng.gain.value = 0.6; bp.connect(ng); ng.connect(lp); o.connect(lp); lp.frequency.value = Math.min(12000, 6 * f); vibrato([o], 5.2, 5); env(lp, 0.09, 0.9); }
+    else if (fam === 'organ') { const w = ctx.createPeriodicWave(new Float32Array(9), new Float32Array([0, 1, 0.6, 0.4, 0.3, 0, 0.2, 0, 0.15])); const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; parts.push(o); o.connect(lp); lp.frequency.value = 8000; env(lp, 0.02, 0.5); }
+    else if (fam === 'lead') { const o = osc(prog === 80 || prog === 29 || prog === 30 ? 'square' : 'sawtooth', f); o.connect(lp); lp.frequency.value = Math.min(10000, 3.5 * f); env(lp, 0.01, 0.5); }
+    else { const os = [-7, 0, 7].map(c => osc('sawtooth', f, c)); os.forEach(o => o.connect(lp)); lp.frequency.value = Math.min(6000, 2.5 * f); const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = fam === 'pad' ? 0.3 : 1.5; lg.gain.value = f; l.connect(lg); lg.connect(lp.frequency); lfos.push(l); env(lp, 0.5, 0.3); }
+    if (lp._sweep) parts.push({ sweep: lp });
+  }
+  return {
+    connect: dest => mix.connect(dest),
+    start: when => {
+      for (const p of parts) {
+        if (p instanceof AudioNode && p.start) p.start(when);
+        else if (p.env) { p.env.gain.setValueAtTime(0, when); p.env.gain.linearRampToValueAtTime(p.env._level, when + p.env._attack); }
+        else if (p.pluck) { p.pluck.gain.setValueAtTime(0, when); p.pluck.gain.linearRampToValueAtTime(p.a, when + 0.004); if (p.tau != null) p.pluck.gain.setTargetAtTime(0, when + 0.004, p.tau); }
+        else if (p.sweep) { p.sweep.frequency.setValueAtTime(p.sweep.frequency.value, when); p.sweep.frequency.exponentialRampToValueAtTime(p.sweep._sweep, when + 0.08); }
+      }
+      for (const l of lfos) l.start(when);
+    },
+    stop: when => { for (const p of parts) if (p instanceof AudioNode && p.stop) { try { p.stop(when); } catch (e) { } } for (const l of lfos) { try { l.stop(when); } catch (e) { } } }
+  };
+}
+// ---- sound, as the simulation does it: one sine per sounding mode, started when the playhead reaches the trap, gains following the energy decay and amplitude
+function trapHear(t, on) {
+  if (on && !t.live) { const ctx = ensureCtx(); t.live = { oscs: [], out: ctx.createGain(), merge: ctx.createChannelMerger(ROOM_MAX) }; t.live.out.gain.value = effectiveGain(t.parent || t) * sineFactor(t); routeUnit(t); trapRetune(t); }
+  else if (!on && t.live) { const live = t.live; t.live = null; fadeVoices(live.oscs, 0.08); setTimeout(() => { try { live.out.disconnect(); live.merge.disconnect(); } catch (e) { } }, 400); }
+}
+// never cut a sine off mid-cycle: ramp its gain to silence first, then stop it
+function fadeVoices(oscs, seconds) {
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  for (const o of oscs) { try { o.gn.gain.cancelScheduledValues(now); o.gn.gain.setValueAtTime(Math.max(0.0001, o.gn.gain.value), now); o.gn.gain.exponentialRampToValueAtTime(0.0001, now + seconds); o.o.stop(now + seconds + 0.05); } catch (e) { }
+    if (o.branches && o.branches.length) setTimeout(() => { for (const n of o.branches) { try { n.disconnect(); } catch (e) { } } }, (seconds + 0.3) * 1000); }
+}
+function trapRetune(t) {
+  if (!t.live) return; const ctx = ensureCtx(), now = ctx.currentTime;
+  fadeVoices(t.live.oscs, 0.03); t.live.oscs = [];
+  const list = trapVoices(t), tot = list.reduce((s, x) => s + x.g, 0);
+  for (const { m, f, g } of list) {
+    const o = midi.builtin === 'inst' ? synthVoice(ctx, f, programOf(t, t.modes.indexOf(m)), trapDecaySeconds(t.params) ?? 60) : sineVoice(ctx, f), gn = ctx.createGain();
+    gn.gain.setValueAtTime(0.0001, now); gn.gain.exponentialRampToValueAtTime(Math.max(0.0001, TRAP_LEVEL * g / tot * trapEnv(t, trapTau(t)) * t.params.amp / 100), now + 0.05);   // attack straight to the level it will hold, no overshoot
+    o.connect(gn); const branches = spreadVoice(ctx, gn, t, m); o.start(now); t.live.oscs.push({ o, gn, base: TRAP_LEVEL * g / tot, branches });
+  }
+}
+// Space. A normal mode is one frequency shared by the whole chain: its eigenvector e says how much of it each ion carries, and
+// in which direction. In stereo the one voice is split into one branch per ion, panned by the ion's equilibrium position along
+// the chain, with gain e_i (a negative component inverts the phase, as that ion moves against the others). Scaled so the louder
+// channel peaks where the mono voice would. Listeners on one speaker hear opposite-phase ions cancel, as they would in the room.
+function ionPans(t) { const u = t.u, span = Math.max(1e-9, ...u.map(Math.abs)); return u.map(x => u.length === 1 ? 0 : 0.9 * x / span); }
+function spreadVoice(ctx, gn, t, m) {
+  if (midi.space === 'room') { const e = m.e, sc = 1 / Math.max(1e-9, ...e.map(Math.abs)), branches = []; for (let i = 0; i < e.length; i++) { if (Math.abs(e[i]) < 1e-6) continue; const b = ctx.createGain(); b.gain.value = e[i] * sc; gn.connect(b); b.connect(t.live.merge, 0, roomSpeakerOf(t, i)); branches.push(b); } return branches; }
+  if (midi.space === 'binaural' && ctx.createPanner) { const e = m.e, sc = 1 / Math.max(1e-9, ...e.map(Math.abs)), branches = []; for (let i = 0; i < e.length; i++) { if (Math.abs(e[i]) < 1e-6) continue; const b = ctx.createGain(), pan = ctx.createPanner(); b.gain.value = e[i] * sc * 0.5; binauralPlace(ctx, pan, t, i); gn.connect(b); b.connect(pan); pan.connect(t.live.out); branches.push(b, pan); } return branches; }
+  if (midi.space !== 'stereo' || !ctx.createStereoPanner) { gn.connect(t.live.out); return []; }
+  const pans = ionPans(t), e = m.e; let L = 0, R = 0;
+  for (let i = 0; i < e.length; i++) { const th = (pans[i] + 1) * Math.PI / 4; L += e[i] * Math.cos(th); R += e[i] * Math.sin(th); }
+  const sc = 1 / Math.max(1e-9, Math.abs(L), Math.abs(R)), branches = [];
+  for (let i = 0; i < e.length; i++) { if (Math.abs(e[i]) < 1e-6) continue; const b = ctx.createGain(), pan = ctx.createStereoPanner(); b.gain.value = e[i] * sc; pan.pan.value = pans[i]; gn.connect(b); b.connect(pan); pan.connect(t.live.out); branches.push(b, pan); }
+  return branches;
+}
+function sineFactor(u) { if (midi.builtin === 'off') return 0; if (midi.sampled) return midiVoicesOf(u).every(v => sf.inst.has(v.prog)) ? 0 : 1; return 1; }   // the built-in voice plays until every sampled instrument the trap needs is loaded, and stays for one that could not load: never silence
+function trapLiveGains() { const now = audioCtx ? audioCtx.currentTime : 0; for (const u of trapUnits()) if (u.live) u.live.out.gain.setTargetAtTime(effectiveGain(u.parent || u) * sineFactor(u), now, 0.03); }
+// every ion trap that sounds and moves: the trap tracks, and the traps inside each chord
+function unitsOf(t) { return t.type === 'trap' ? [t] : t.type === 'chord' ? t.parts : []; }
+function trapUnits() { return state.tracks.flatMap(unitsOf); }
+function trapTau(t) {   // the simulation's clock: seconds since the strike × 2.2; the playhead's seconds while playing
+  if (state.playing && t.phase === 'struck') return Math.max(0, state.playhead - trackOf(t).offset - (t.strikeAt || 0)) * 2.2;
+  return Math.max(0, (performance.now() - (t.liveT0 || 0)) / 1000) * 2.2;
+}
+function trapPositions(t, tau, env) {
+  const p = t.params, N = p.n, u = t.u, modes = t.modes, amp = p.amp / 100;
+  const dx = Array(N).fill(0), dy = Array(N).fill(0);
+  const list = p.weights ? modes.map((m, k) => ({ m, a: p.weights[k] })) : [{ m: modes[p.sel], a: 1 / Math.max(...modes[p.sel].e.map(Math.abs)) }];
+  // a conservative display scale for superpositions; no ion crossings
+  const bound = Math.max(1, ...u.map((_, i) => list.reduce((v, { m, a }) => v + Math.abs(a * m.e[i]), 0)));
+  const spacing = Math.min(...u.slice(1).map((v, i) => v - u[i]));
+  const scale = env * amp * spacing * 0.40 / bound;
+  list.forEach(({ m, a }) => { const target = m.axis === 'axial' ? dx : dy; const q = scale * a * Math.cos(m.w * tau); m.e.forEach((v, i) => target[i] += q * v); });
+  return u.map((ui, i) => ({ x: ui + dx[i], y: dy[i] }));
+}
+const TRAP_INK = '#b6b2a8', TRAP_AMBER = '#E1903E';
+function drawTrap(ctx, t, laneW, H) { drawTrapBand(ctx, t, t, laneW, 0, H); }
+function drawChord(ctx, t, laneW, H) { const n = t.parts.length, bh = H / n; t.parts.forEach((u, i) => drawTrapBand(ctx, u, t, laneW, i * bh, bh)); }
+function drawTrapBand(ctx, t, track, laneW, y0, H) {   // the simulation's picture, drawn where the track sits in time: from its start for its length
+  trapAdvance(t);
+  const p = t.params, N = p.n, u = t.u, tau = trapTau(t), env = trapEnv(t, tau);
+  const xa = (track.offset - state.t0) * state.pps, xb = (track.offset + p.duration - state.t0) * state.pps, W = Math.max(8, xb - xa);
+  if (xb < 0 || xa > laneW) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(Math.max(0, xa), y0, Math.min(laneW, xb) - Math.max(0, xa), H); ctx.clip(); ctx.translate(xa, y0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (y0 > 0) { ctx.fillStyle = 'rgba(146,162,166,.35)'; ctx.fillRect(0, 0, W, 1); }
+  if (t.live) { const now = audioCtx.currentTime; for (const o of t.live.oscs) o.gn.gain.setTargetAtTime(Math.max(0.0001, o.base * env * p.amp / 100), now, 0.04); }
+  const gap = Math.min(...u.slice(1).map((v, i) => v - u[i]));   // one ion spacing, the margin at each side
+  const s = W / 1600, m0 = 0, span = (u[N - 1] - u[0]) + 2 * gap, sx = x => W / 2 + x / span * W, tall = H >= 60, yChain = tall ? H * 0.46 : H * 0.5;
+  if (tall) {
+    // the trap: a parabola
+    ctx.beginPath(); ctx.strokeStyle = 'rgba(146,162,166,.35)'; ctx.lineWidth = Math.max(1, 2.5 * s);
+    for (let px = 0; px <= W; px += 4) { const x = (px - W / 2) / W * span; const y = yChain + H * 0.12 - 0.5 * x * x * H * 0.09; px === 0 ? ctx.moveTo(px, y) : ctx.lineTo(px, y); }
+    ctx.stroke();
+    // the resting chain, as ticks
+    ctx.strokeStyle = 'rgba(146,162,166,.3)'; ctx.lineWidth = Math.max(1, 1.5 * s);
+    u.forEach(ui => { ctx.beginPath(); ctx.moveTo(sx(ui), yChain - H * 0.09); ctx.lineTo(sx(ui), yChain + H * 0.09); ctx.stroke(); });
+  }
+  // the ions
+  const z = trapPositions(t, tau, env), R = Math.max(4, Math.min(W * 0.03, H * 0.45)), r = Math.max(1.5, Math.min(W * 0.0075, H * 0.12));
+  z.forEach((zi, i) => {
+    const x = sx(zi.x), y = yChain - zi.y * Math.min(W / span, H * 0.85);
+    const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, R);
+    g.addColorStop(0, 'rgba(226,228,255,.95)'); g.addColorStop(0.25, 'rgba(103,119,182,.5)'); g.addColorStop(1, 'rgba(103,119,182,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f3f0fa'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    if (H >= 40) { ctx.strokeStyle = 'rgba(225,144,62,.6)'; ctx.lineWidth = Math.max(1.5, 3.5 * s); ctx.beginPath(); ctx.moveTo(sx(u[i]), yChain); ctx.lineTo(x, y); ctx.stroke(); }
+  });
+  ctx.restore();
+}
+function trapShort(t) { const p = t.params, v = trapVoices(t); return p.weights ? v.map(x => trapNameOf(t, x.m)).join(' + ') : `${trapNameOf(t, t.modes[p.sel])} · ${NOTE(TRAP_HZ * t.modes[p.sel].w)}`; }
+function trapLabel(t) { const p = t.params, v = trapVoices(t); return p.weights ? `${p.n} ions · ${v.map(x => trapNameOf(t, x.m)).join(' + ')}` : `${p.n} ions · ${trapNameOf(t, t.modes[p.sel])} · ${(TRAP_HZ * t.modes[p.sel].w).toFixed(0)} Hz ${NOTE(TRAP_HZ * t.modes[p.sel].w)}`; }
+function trapCaption(t) {
+  const p = t.params, N = p.n, m = t.modes[p.sel], f = TRAP_HZ * m.w, tone = `${f.toFixed(0)} Hz, near ${NOTE(f)}`;
+  if (p.weights) return `<b>Collective motion.</b> ${t.modes.filter((_, k) => Math.abs(p.weights[k]) > 1e-8).map(x => trapNameOf(t, x)).join(' + ')}. These modes move together; their tones make a chord. Amplitudes are scaled to keep the picture readable.`;
+  let text;
+  if (m.axis === 'axial') text = m.k === 0 ? 'The whole chain slides as one body. The gaps stay the same.' : m.k === 1 ? 'The chain stretches and squeezes about its centre.' : m.k === 2 && N === 3 ? 'The two outer ions move together; the middle ion moves the other way, twice as far.' : 'Different groups of ions move along the chain, in opposite directions.';
+  else text = m.k === 0 ? 'The whole chain sways sideways together.' : m.k === 1 ? 'The ends move in opposite sideways directions, like a small rocking or tilting motion.' : m.k === N - 1 ? 'Neighbours move in opposite sideways directions. Loosening the sideways trap makes this mode slower.' : 'Groups of ions move sideways in a shared pattern.';
+  if (N === 2 && m.axis === 'radial' && m.k === 1) text += ' This is also the two-ion zigzag pattern.';
+  return `<b>${trapNameOf(t, m)}.</b> ${text} Frequency ${m.w.toFixed(3)} × axial trap; scaled tone ${tone}.`;
+}
+function addTrapTrack(params) {
+  const t = { type: 'trap', name: 'Ion trap', color: cssVar('--ion'), params: { ...defaultTrapParams(), ...(params || {}) }, live: null, liveT0: performance.now(), phase: 'idle' };
+  trapBuild(t); trapAutoLength(t); t.offset = state.playhead;
+  return addTrack(t);
+}
+// ---- chords: one track that carries several complete ion traps, each with its own parameters
+function newTrapUnit(params, parent) { const u = { type: 'trap', params: { ...defaultTrapParams(), ...(params || {}) }, live: null, liveT0: performance.now(), phase: 'idle', parent }; const w = u.params.weights; trapBuild(u, true); if (Array.isArray(w) && w.length === u.modes.length) u.params.weights = w; return u; }
+function toUnit(t, parent) { trapHear(t, false); return { type: 'trap', params: t.params, u: t.u, modes: t.modes, critical: t.critical, ratioMin: t.ratioMin, live: null, liveT0: performance.now(), phase: 'idle', parent }; }
+function combineIntoChord(tracks, label) {
+  const traps = tracks.filter(t => t.type === 'trap'); if (traps.length < 2) { msg('Select at least two ion trap tracks (ctrl-click their headers).', true); return null; }
+  const chord = { type: 'chord', name: label || 'Chord', color: cssVar('--ion'), parts: [], offset: Math.min(...traps.map(t => t.offset)), editPart: 0 };
+  chord.parts = traps.map(t => toUnit(t, chord));
+  const at = Math.min(...traps.map(t => state.tracks.indexOf(t)));
+  state.tracks = state.tracks.filter(t => !traps.includes(t)); state.multi = [];
+  chord.id = nextId++; chord.gain = 1; chord.height = 20 * chord.parts.length; state.tracks.splice(at, 0, chord);
+  layout(); saveChordDef(chord, chord.name); selectTrack(chord); drawAll(); msg(`Chord “${chord.name}” saved to the Chords menu: ${modeListOf(chord.parts.map(u => u.params))}.`); return chord;
+}
+// mode names straight from a parameter set, so a saved chord can be described without rebuilding it
+function modeNamesOf(p) { const idx = p.weights ? p.weights.map((w, i) => Math.abs(w) > 1e-8 ? i : -1).filter(i => i >= 0) : [p.sel]; return idx.map(i => i < p.n ? axialName(i, p.n) : radialName(i - p.n, p.n)).join(' + '); }
+function modeListOf(paramsList) { return paramsList.map(modeNamesOf).join(', '); }
+function chordMenuText(def) { return `${def.name}-${modeListOf(def.parts)}`; }
+function saveChordDef(chord, name) {   // save (or update) the chord's definition under its name, for the Chords menu
+  name = (name || chord.name || 'Chord').trim(); const def = { name, parts: chord.parts.map(u => JSON.parse(JSON.stringify(u.params))) };
+  const i = state.chords.findIndex(d => d.name === (chord.libName || name)); if (i >= 0) state.chords[i] = def; else state.chords.push(def);
+  chord.libName = name; chord.name = name; persistChords(); renderChordMenu(); layout();
+}
+function persistChords() { try { localStorage.setItem('ji-chords', JSON.stringify(state.chords)); } catch (e) { } }
+function loadStoredChords() { try { const c = JSON.parse(localStorage.getItem('ji-chords') || '[]'); if (Array.isArray(c)) state.chords = c.filter(d => d && d.name && Array.isArray(d.parts)); } catch (e) { } renderChordMenu(); }
+function renderChordMenu() {
+  const menu = $('#chordMenu'), list = $('#chordList'); menu.classList.toggle('hidden', !state.chords.length);
+  list.innerHTML = state.chords.map((d, i) => `<li><button class="pick" data-pick="${i}" title="Add this chord as a new track">${esc(chordMenuText(d))}<small>${d.parts.length} traps · ${d.parts.map(p => p.n + ' ions').join(', ')}</small></button><button class="drop" data-drop="${i}" title="Remove from the menu">✕</button></li>`).join('');
+}
+function addChordFromDef(def) {
+  const chord = { type: 'chord', name: def.name, libName: def.name, color: cssVar('--ion'), parts: [], editPart: 0, offset: state.playhead }; chord.parts = def.parts.map(pp => newTrapUnit(pp, chord));
+  chord.height = 20 * chord.parts.length; addTrack(chord); msg(`Added chord “${def.name}”: ${modeListOf(def.parts)}.`); return chord;
+}
+const chordMenu = $('#chordMenu');
+$('#btnChords').addEventListener('click', e => { e.stopPropagation(); addMenu.classList.remove('open'); placeMenu(chordMenu); chordMenu.classList.toggle('open'); });
+document.addEventListener('click', () => chordMenu.classList.remove('open'));
+$('#chordList').addEventListener('click', e => { const pick = e.target.closest('[data-pick]'), drop = e.target.closest('[data-drop]'); if (pick) { chordMenu.classList.remove('open'); addChordFromDef(state.chords[+pick.dataset.pick]); } else if (drop) { e.stopPropagation(); state.chords.splice(+drop.dataset.drop, 1); persistChords(); renderChordMenu(); } });
+function splitChord(chord) {
+  const at = state.tracks.indexOf(chord); for (const u of chord.parts) trapHear(u, false);
+  const tracks = chord.parts.map(u => ({ type: 'trap', name: 'Ion trap', color: cssVar('--ion'), params: u.params, u: u.u, modes: u.modes, critical: u.critical, ratioMin: u.ratioMin, live: null, liveT0: performance.now(), phase: 'idle', id: nextId++, gain: chord.gain, offset: chord.offset, height: 20 }));
+  state.tracks.splice(at, 1, ...tracks); state.multi = []; layout(); selectTrack(tracks[0]); drawAll(); msg('Chord split into ' + tracks.length + ' ion trap tracks.');
+}
+// the lanes keep moving, as the simulation does; the sound follows the picture
+(function trapLoop() { for (const t of state.tracks) if ((t.type === 'trap' || t.type === 'chord') && t.canvas) drawTrack(t); midiSync(); requestAnimationFrame(trapLoop); })();
+
+// ------------------------------------------------------------------ inspector
+function renderInspector() {
+  const el = $('#inspector'), t = state.selected; $('#inspToggle').classList.toggle('hidden', !t); if (!t) sheetOpen(false);
+  if (!t) { el.innerHTML = '<h2>Nothing selected</h2><p class="hint">Click a track header to edit it here. Ctrl-click (or shift-click) several ion trap headers to combine them into a chord.</p>'; return; }
+  const H = [];
+  const multiTraps = state.multi.filter(x => x.type === 'trap');
+  if (state.multi.length > 1) {
+    H.push(`<h2>${state.multi.length} tracks selected</h2><div class="hint">${multiTraps.length} ion trap${multiTraps.length === 1 ? '' : 's'}: ${multiTraps.map(trapShort).join(' + ') || 'none'}</div>`);
+    if (multiTraps.length >= 2) {
+      H.push(`<div class="field"><label for="chordLabel">Chord label</label><input type="text" id="chordLabel" value="${esc(multiTraps.map(x => NOTE(TRAP_HZ * x.modes[x.params.sel].w)).join(' '))}"></div>`);
+      H.push(`<div class="actions" style="justify-content:flex-start"><button id="chordMake" class="primary">Combine into chord</button></div>`);
+      H.push(`<p class="hint">The chord becomes one track that keeps every trap inside it, each with its own ions, mode, strength, amplitude and decay. Its lane shows each trap in its own band.</p>`);
+    } else H.push(`<p class="hint">Chords are made from ion trap tracks. Ctrl-click trap headers to add them to the selection.</p>`);
+    el.innerHTML = H.join('');
+    if ($('#chordMake')) $('#chordMake').addEventListener('click', () => combineIntoChord(multiTraps, $('#chordLabel').value.trim()));
+    return;
+  }
+  H.push(`<h2 contenteditable="true" id="inspName" spellcheck="false">${esc(t.name)}</h2><div class="hint">${kindLabel(t)}</div>`);
+  H.push(`<div class="field"><label for="iOffset">Start (s)</label><input type="number" id="iOffset" step="0.1" min="0" value="${t.offset.toFixed(2)}"></div>`);
+  H.push(`<div class="field"><label for="iHeight">Height (px)</label><input type="number" id="iHeight" step="10" min="20" max="400" value="${t.height}"></div>`);
+  if (t.type === 'audio' || t.type === 'trap' || t.type === 'chord') H.push(`<div class="field"><label for="iGain">Volume (×) <small>up to 4; a limiter on the master keeps the sum clean</small></label><input type="number" id="iGain" step="0.1" min="0" max="4" value="${t.gain}"></div>`);
+  if (t.type === 'audio') H.push(`<p class="hint">File: ${esc(t.fileName)}. ${t.buffer.duration.toFixed(2)} s. Shift-drag on the lane to move it in time.</p>`);
+  if (t.type === 'body') {
+    H.push(`<h3>Channels shown</h3><div class="chlist" id="chlist">` + t.channels.map((c, i) => `<label><input type="checkbox" data-ch="${i}" ${c.shown ? 'checked' : ''}><span class="sw" style="background:${c.color}"></span>${esc(c.name)} <small>[${fmtNum(c.min)}, ${fmtNum(c.max)}]</small></label>`).join('') + `</div>`);
+    H.push(`<div class="actions" style="justify-content:flex-start"><button id="chNone">Show none</button><button id="chAll">Show first 8</button></div>`);
+    if (t.source === 'poses') H.push(`<p class="hint">Derived from a pose track: F1 is the signed angle over its normative limit, so 1.0 is the norm and beyond it is the end-range region. Held poses are steps; the gaps between them are linear transitions, a placeholder until real movement is captured.</p>`);
+    else H.push(`<p class="hint">Each channel is normalised to its own range for display and for driving an ion.</p>`);
+  }
+  if (t.type === 'pose') {
+    H.push(`<div class="actions" style="justify-content:flex-start"><button id="poseAdd" class="primary">Add held pose…</button><button id="poseImg">Add image…</button></div>`);
+    H.push(`<h3>Placed (${t.items.length})</h3><div class="chlist" id="poseItems">` + t.items.map((it, i) => `<label><span>${fmt(it.time)}</span> ${esc(it.label)} <input type="number" data-dur="${i}" value="${it.duration}" step="0.5" min="0.1" style="width:60px" title="duration s"> <button data-del="${i}" title="Remove">✕</button></label>`).join('') + `</div>`);
+    H.push(`<p class="hint">Drag a block along the lane to move it. The glyph bars are each joint's boundary proximity; red bars are at or past the norm.</p>`);
+  }
+  if (t.type === 'trap') trapControls(H, t);
+  if (t.type === 'chord') {
+    H.push(`<div class="field"><label for="chordName">Chord name</label><input type="text" id="chordName" value="${esc(t.name)}"></div>`);
+    H.push(`<div class="hint">In the Chords menu as: <b>${esc(chordMenuText({ name: t.name, parts: t.parts.map(u => u.params) }))}</b></div>`);
+    H.push(`<div class="actions" style="justify-content:flex-start"><button id="chordSave" class="primary">Save to Chords menu</button></div>`);
+    H.push(`<h3>Traps in this chord (${t.parts.length})</h3><div class="chlist" id="chordParts">` + t.parts.map((u, i) => `<label><button data-edit="${i}" aria-pressed="${i === t.editPart}">${i + 1}</button> ${esc(trapShort(u))} <small>${u.params.n} ions · ${leakWord(u.params)}</small> <button data-part-del="${i}" title="Remove from chord" style="margin-left:auto">✕</button></label>`).join('') + `</div>`);
+    H.push(`<div class="actions" style="justify-content:flex-start"><button id="chordAdd">Add a trap</button><button id="chordSplit">Split into tracks</button></div>`);
+    const u = t.parts[t.editPart] || t.parts[0]; if (u) { H.push(`<h3>Editing trap ${t.parts.indexOf(u) + 1}: ${esc(trapShort(u))}</h3>`); trapControls(H, u); }
+  }
+  el.innerHTML = H.join('');
+  $('#inspName').addEventListener('input', e => { t.name = e.target.textContent.trim() || t.name; layout(); });
+  $('#iOffset').addEventListener('change', e => { t.offset = Math.max(0, +e.target.value); layout(); drawAll(); if (state.playing) restartPlayback(); });
+  $('#iHeight').addEventListener('change', e => { t.height = Math.min(400, Math.max(20, +e.target.value)); layout(); drawAll(); });
+  if ($('#iGain')) $('#iGain').addEventListener('change', e => { t.gain = Math.min(4, Math.max(0, +e.target.value)); applyGains(); layout(); });
+  if (t.type === 'body') {
+    $('#chlist').addEventListener('change', e => { const i = e.target.dataset.ch; if (i != null) { t.channels[i].shown = e.target.checked; drawTrack(t); } });
+    $('#chNone').addEventListener('click', () => { t.channels.forEach(c => c.shown = false); renderInspector(); drawTrack(t); });
+    $('#chAll').addEventListener('click', () => { t.channels.forEach((c, i) => c.shown = i < 8); renderInspector(); drawTrack(t); });
+  }
+  if (t.type === 'pose') {
+    $('#poseAdd').addEventListener('click', openPoseDialog); $('#poseImg').addEventListener('click', () => $('#fileImage').click());
+    $('#poseItems').addEventListener('change', e => { const i = e.target.dataset.dur; if (i != null) { t.items[i].duration = Math.max(0.1, +e.target.value); layout(); drawTrack(t); } });
+    $('#poseItems').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { t.items.splice(i, 1); layout(); drawAll(); renderInspector(); } });
+  }
+  if (t.type === 'trap') bindTrapControls(el, t, t);
+  if (t.type === 'chord') {
+    $('#chordParts').addEventListener('click', e => { const ed = e.target.dataset.edit, del = e.target.dataset.partDel; if (ed != null) { t.editPart = +ed; renderInspector(); } else if (del != null) { if (t.parts.length <= 1) { msg('A chord keeps at least one trap; remove the track instead.', true); return; } trapHear(t.parts[del], false); t.parts.splice(+del, 1); t.editPart = Math.min(t.editPart, t.parts.length - 1); layout(); drawAll(); renderInspector(); } });
+    $('#chordAdd').addEventListener('click', () => { t.parts.push(newTrapUnit(null, t)); t.editPart = t.parts.length - 1; t.height = Math.max(t.height, 20 * t.parts.length); layout(); drawAll(); renderInspector(); });
+    $('#chordSplit').addEventListener('click', () => splitChord(t));
+    $('#chordName').addEventListener('change', e => { t.name = e.target.value.trim() || t.name; layout(); renderInspector(); });
+    $('#chordSave').addEventListener('click', () => { saveChordDef(t, $('#chordName').value); renderInspector(); msg(`Saved “${t.name}” to the Chords menu with its ${t.parts.length} traps.`); });
+    const u = t.parts[t.editPart] || t.parts[0]; if (u) bindTrapControls(el, u, t);
+  }
+}
+function trapControls(H, t) {
+    const p = t.params, pressed = i => p.weights ? Math.abs(p.weights[i]) > 1e-8 : i === p.sel;
+    const modeBtns = axis => t.modes.map((m, i) => m.axis !== axis ? '' : `<button data-mode="${i}" aria-pressed="${pressed(i)}" title="${trapNameOf(t, m)}: ${m.w.toFixed(3)} times the axial trap frequency">${trapNameOf(t, m)}<span class="w">${m.w.toFixed(3)}</span></button>`).join('');
+    H.push(`<div class="field"><label for="trapDur">Length (s) <small>${trapDecaySeconds(p) != null ? "follows the decay; the block ends when the sound ends" : "sealed: set it yourself"}</small></label><input type="number" id="trapDur" step="0.1" min="1" max="600" value="${p.duration}"></div>`);
+    H.push(`<h3>Along the chain</h3><div class="modes" id="trapAxial">${modeBtns('axial')}</div>`);
+    H.push(`<h3>Sideways</h3><div class="modes" id="trapRadial">${modeBtns('radial')}</div>`);
+    H.push(`<div class="modes"><button id="trapLayer" aria-pressed="${!!p.layer}">Layer modes</button></div>`);
+    H.push(`<h3>Instrument <small>choosing one sets the energy decay to the instrument's own ring time; the slider below can still change it</small></h3><div class="inst">${trapVoices(t).map(({ m, f }) => { const i = t.modes.indexOf(m), sug = suggestProgram(trapNameOf(t, m), trapLeak(p) === 0), cur = p.inst && p.inst[i] != null ? p.inst[i] : -1, nk = midiNoteFor(f); return `<div class="ir"><span class="mn" title="${f.toFixed(1)} Hz">${trapNameOf(t, m)} · ${NOTE(f)} ${centsText(nk.cents)}</span><select data-inst="${i}"><option value="-1">Suggested: ${GM_NAMES[sug]}</option>${gmOptions(cur)}</select></div>`; }).join('')}</div>`);
+    H.push(`<div class="field"><label for="trapN">Ions <small id="trapNval">${p.n}</small></label><input type="range" id="trapN" min="2" max="7" value="${p.n}"></div>`);
+    H.push(`<div class="field"><label for="trapRadialIn">Sideways trap strength <small id="trapRadVal">${p.ratio.toFixed(2)}</small></label><input type="range" id="trapRadialIn" min="${t.ratioMin.toFixed(2)}" max="6" step="0.01" value="${p.ratio}"></div>`);
+    H.push(`<div class="field"><label for="trapAmp">Amplitude</label><input type="range" id="trapAmp" min="0" max="100" value="${p.amp}"></div>`);
+    H.push(`<div class="field"><label for="trapLeak">Energy decay <small id="trapLeakVal">${leakWord(p)}</small></label><input type="range" id="trapLeak" min="0" max="100" value="${p.leak}"></div>`);
+    H.push(`<div class="modes"><button id="trapPluck">Pluck along</button><button id="trapPluckSide">Pluck sideways</button><button id="trapStrike">Strike again</button></div>`);
+    H.push(`<p class="caption" id="trapCaption">${trapCaption(t)}</p>`);
+    H.push(`<p class="hint">Instruments: the suggestion follows the explainer (struck instruments when the energy decays, held ones when sealed); choose any General MIDI program instead. The choice is heard at once through the page's own synthesizer (one timbre per instrument family), through the sampled instruments when they can load, and goes out with the MIDI output and the MIDI file export. The MIDI menu can switch the built-in sound back to the simulation's sine waves. The ions always move. When the playhead reaches a trap's start it is struck and sounds, if it is not muted (or only if soloed); the energy decay then slows the motion and the tone together. Once decayed, the trap rests for 10 seconds and the motion starts again. A sealed trap rings until its length runs out. A trap sounds only while the playhead is inside its span: from its start for its length. Ctrl-click other ion trap headers to select several and combine them into a chord.</p>`);
+}
+function bindTrapControls(el, t, track) {
+    const p = t.params, refresh = () => { layout(); drawTrack(track); renderInspector(); };
+    el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.mode;
+      if (p.layer) { if (!p.weights) { p.weights = Array(t.modes.length).fill(0); p.weights[p.sel] = 1; } p.weights[i] = p.weights[i] ? 0 : 1; if (!p.weights.some(Boolean)) p.weights[i] = 1; }
+      else p.weights = null;
+      p.sel = i; trapStrike(t); trapRetune(t); refresh();
+    }));
+    el.querySelectorAll('[data-inst]').forEach(sel => sel.addEventListener('change', e => { const i = +sel.dataset.inst, v = +e.target.value; p.inst = p.inst || {}; if (v < 0) delete p.inst[i]; else { p.inst[i] = v; p.leak = leakSliderFor(instrumentRing(v)); if (p.leak === 0) p.duration = Math.max(p.duration, defaultTrapParams().duration); trapAutoLength(t); trapStrike(t); } if (!Object.keys(p.inst).length) delete p.inst; if (t.live) trapRetune(t); layout(); drawAll(); renderInspector(); }));
+    $('#trapLayer').addEventListener('click', () => { p.layer = !p.layer; if (!p.layer) { p.weights = null; trapStrike(t); trapRetune(t); } refresh(); });
+    $('#trapN').addEventListener('input', e => { p.n = +e.target.value; trapBuild(t); trapStrike(t); trapRetune(t); refresh(); });
+    $('#trapRadialIn').addEventListener('input', e => { p.ratio = +e.target.value; trapBuild(t, true); trapStrike(t); trapRetune(t); refresh(); });
+    $('#trapAmp').addEventListener('input', e => { p.amp = +e.target.value; });
+    $('#trapLeak').addEventListener('input', e => { p.leak = +e.target.value; $('#trapLeakVal').textContent = leakWord(p); trapAutoLength(t); $('#trapDur').value = p.duration; trapStrike(t); layout(); drawAll(); });
+    const pluck = axis => { p.weights = t.modes.map(m => m.axis === axis ? m.e[p.n - 1] : 0); trapStrike(t); trapRetune(t); refresh(); };
+    $('#trapPluck').addEventListener('click', () => pluck('axial')); $('#trapPluckSide').addEventListener('click', () => pluck('radial'));
+    $('#trapStrike').addEventListener('click', () => { trapStrike(t); trapRetune(t); });
+    $('#trapDur').addEventListener('change', e => { p.duration = Math.max(1, +e.target.value); layout(); drawAll(); });
+}
+function leakWord(p) { const l = trapLeak(p); return l === 0 ? 'sealed' : l < 0.2 ? 'slow' : l < 0.8 ? 'steady' : 'fast'; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fmtNum(v) { return Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2); }
+
+// ------------------------------------------------------------------ MIDI: instruments, live output, file export
+// Each sounding mode becomes one MIDI note on its own channel: the nearest key, a pitch bend for the cents the trap's
+// irrational ratio leaves over, velocity from the amplitude, and expression (CC 11) following the energy decay.
+const GM_NAMES = ['Acoustic Grand Piano','Bright Acoustic Piano','Electric Grand Piano','Honky-tonk Piano','Electric Piano 1','Electric Piano 2','Harpsichord','Clavinet','Celesta','Glockenspiel','Music Box','Vibraphone','Marimba','Xylophone','Tubular Bells','Dulcimer','Drawbar Organ','Percussive Organ','Rock Organ','Church Organ','Reed Organ','Accordion','Harmonica','Tango Accordion','Acoustic Guitar (nylon)','Acoustic Guitar (steel)','Electric Guitar (jazz)','Electric Guitar (clean)','Electric Guitar (muted)','Overdriven Guitar','Distortion Guitar','Guitar Harmonics','Acoustic Bass','Electric Bass (finger)','Electric Bass (pick)','Fretless Bass','Slap Bass 1','Slap Bass 2','Synth Bass 1','Synth Bass 2','Violin','Viola','Cello','Contrabass','Tremolo Strings','Pizzicato Strings','Orchestral Harp','Timpani','String Ensemble 1','String Ensemble 2','Synth Strings 1','Synth Strings 2','Choir Aahs','Voice Oohs','Synth Voice','Orchestra Hit','Trumpet','Trombone','Tuba','Muted Trumpet','French Horn','Brass Section','Synth Brass 1','Synth Brass 2','Soprano Sax','Alto Sax','Tenor Sax','Baritone Sax','Oboe','English Horn','Bassoon','Clarinet','Piccolo','Flute','Recorder','Pan Flute','Blown Bottle','Shakuhachi','Whistle','Ocarina','Lead 1 (square)','Lead 2 (sawtooth)','Lead 3 (calliope)','Lead 4 (chiff)','Lead 5 (charang)','Lead 6 (voice)','Lead 7 (fifths)','Lead 8 (bass + lead)','Pad 1 (new age)','Pad 2 (warm)','Pad 3 (polysynth)','Pad 4 (choir)','Pad 5 (bowed)','Pad 6 (metallic)','Pad 7 (halo)','Pad 8 (sweep)','FX 1 (rain)','FX 2 (soundtrack)','FX 3 (crystal)','FX 4 (atmosphere)','FX 5 (brightness)','FX 6 (goblins)','FX 7 (echoes)','FX 8 (sci-fi)','Sitar','Banjo','Shamisen','Koto','Kalimba','Bag pipe','Fiddle','Shanai','Tinkle Bell','Agogo','Steel Drums','Woodblock','Taiko Drum','Melodic Tom','Synth Drum','Reverse Cymbal','Guitar Fret Noise','Breath Noise','Seashore','Bird Tweet','Telephone Ring','Helicopter','Applause','Gunshot'];
+const GM_FAMILIES = ['Piano','Chromatic percussion','Organ','Guitar','Bass','Strings','Ensemble','Brass','Reed','Pipe','Synth lead','Synth pad','Synth effects','Ethnic','Percussive','Sound effects'];
+// the explainer's table, as General MIDI programs: [struck or plucked (energy decays), held (sealed)]
+const SUGGEST = { 'sway': [32, 43], 'breathing': [35, 42], 'Egyptian': [46, 41], 'axial 4': [12, 71], 'axial 5': [45, 40], 'zigzag': [45, 81], 'rocking / tilt': [45, 40], 'rocking / zigzag': [45, 40], 'sideways sway': [46, 73] };
+// how long each instrument naturally rings after one note, in seconds; null = it holds as long as it is played
+function instrumentRing(prog) { const by = { 11: 3, 12: 1, 13: 1, 14: 5, 45: 1.2, 46: 4, 47: 2, 104: 3, 105: 1.5, 108: 1.5 }; if (by[prog] != null) return by[prog]; const fam = synthFamily(prog); return fam === 'struck' ? 5 : fam === 'mallet' ? 1.2 : fam === 'pluck' ? 2.5 : fam === 'bass' ? 3.5 : null; }
+// the Energy decay slider position whose decay time (to 0.1% energy) is T seconds; null (held) is sealed
+function leakSliderFor(T) { if (T == null) return 0; const leak = Math.log(1 / Math.sqrt(1e-3)) / (2.2 * T); return Math.max(1, Math.min(100, Math.round(100 * Math.sqrt(leak / 1.6)))); }
+function suggestProgram(modeName, held) { const s = SUGGEST[modeName] || (modeName.startsWith('axial') ? [45, 48] : [45, 48]); return s[held ? 1 : 0]; }
+function programOf(t, i) { const p = t.params; return p.inst && p.inst[i] != null ? p.inst[i] : suggestProgram(trapNameOf(t, t.modes[i]), trapLeak(p) === 0); }
+function gmOptions(cur) { return GM_FAMILIES.map((fam, k) => `<optgroup label="${fam}">${GM_NAMES.slice(k * 8, k * 8 + 8).map((n, j) => `<option value="${k * 8 + j}"${k * 8 + j === cur ? ' selected' : ''}>${n}</option>`).join('')}</optgroup>`).join(''); }
+const midi = { access: null, out: null, builtin: 'inst', space: 'stereo', roomK: 5, binWhere: 'inside', sampled: false, bendRange: 2, free: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15] };   // channel 10 (index 9) is drums in General MIDI
+function midiNoteFor(f) { const n = 69 + 12 * Math.log2(f / 440), note = Math.min(127, Math.max(0, Math.round(n))); return { note, cents: (n - note) * 100 }; }
+function centsText(c) { const r = Math.round(c); return r === 0 ? 'exact' : (r > 0 ? '+' : '−') + Math.abs(r) + '¢'; }
+function midiBendValue(cents, range) { return Math.min(16383, Math.max(0, Math.round(8192 + cents / 100 / range * 8192))); }
+function midiVelocity(p, g, gmax) { return Math.min(127, Math.max(1, Math.round(127 * (p.amp / 100) * (g / gmax)))); }
+function midiSend(bytes) { if (midi.out) { try { midi.out.send(bytes); } catch (e) { } } }
+// the messages that set up a channel for one mode: program, bend range (RPN 0), pitch bend, expression, note on
+function midiVoiceOn(ch, prog, note, cents, vel, expr) {
+  midiSend([0xC0 | ch, prog]);
+  midiSend([0xB0 | ch, 101, 0]); midiSend([0xB0 | ch, 100, 0]); midiSend([0xB0 | ch, 6, midi.bendRange]); midiSend([0xB0 | ch, 38, 0]); midiSend([0xB0 | ch, 101, 127]); midiSend([0xB0 | ch, 100, 127]);
+  const b = midiBendValue(cents, midi.bendRange); midiSend([0xE0 | ch, b & 127, b >> 7]);
+  midiSend([0xB0 | ch, 11, expr]); midiSend([0x90 | ch, note, vel]);
+}
+function midiVoicesOf(t) { const list = trapVoices(t), gmax = Math.max(...list.map(x => x.g)); return list.map(({ m, f, g }) => { const i = t.modes.indexOf(m), nk = midiNoteFor(f); return { i, f, note: nk.note, cents: nk.cents, prog: programOf(t, i), vel: midiVelocity(t.params, g, gmax) }; }); }
+function midiStartUnit(u) {
+  const voices = midiVoicesOf(u), expr = Math.round(127 * trapEnv(u, trapTau(u))), on = [];
+  for (const v of voices) {
+    const voice = { ...v, ch: null, node: null };
+    if (midi.out) { const ch = midi.free.shift(); if (ch == null) msg('MIDI: all 15 channels are in use; a mode is not sent.', true); else { midiVoiceOn(ch, v.prog, v.note, v.cents, v.vel, expr); voice.ch = ch; } }
+    on.push(voice);
+  }
+  u.midi = { voices: on, key: midiKeyOf(voices), expr };
+  if (midi.sampled) for (const voice of on) sfStart(u, voice);
+}
+function midiStopUnit(u) { if (!u.midi) return; for (const v of u.midi.voices) { if (v.ch != null) { midiSend([0x80 | v.ch, v.note, 0]); midi.free.push(v.ch); } sfStop(v); } u.midi = null; }
+function midiKeyOf(voices) { return voices.map(v => `${v.note}/${v.cents.toFixed(0)}/${v.prog}`).join(' '); }
+function midiAllOff() { for (const u of trapUnits()) midiStopUnit(u); for (const ch of midi.free) midiSend([0xB0 | ch, 123, 0]); }
+function midiSync() {   // every frame: start, stop or retune each trap's notes to match what is sounding, and follow the decay with expression
+  for (const u of trapUnits()) {
+    const want = (!!midi.out || midi.sampled) && state.playing && u.phase === 'struck' && effectiveGain(trackOf(u)) > 0;
+    if (!want) { if (u.midi) midiStopUnit(u); continue; }
+    if (u.midi && u.midi.key !== midiKeyOf(midiVoicesOf(u))) midiStopUnit(u);
+    if (!u.midi) midiStartUnit(u);
+    const env = trapEnv(u, trapTau(u)), expr = Math.round(127 * env);
+    if (expr !== u.midi.expr) { u.midi.expr = expr; for (const v of u.midi.voices) if (v.ch != null) midiSend([0xB0 | v.ch, 11, expr]); }
+    if (midi.sampled) { if (u.sampOut) u.sampOut.gain.value = effectiveGain(trackOf(u)) * env; for (const v of u.midi.voices) if (!v.node) sfStart(u, v); }   // an instrument that finished loading mid-note starts now
+  }
+}
+
+// ---- sampled instruments in the page: soundfont-player (danigb) with Benjamin Gleitzman's MusyngKite General MIDI samples,
+// the stack of the PolyMIDI and SoundFont sketches. Loaded only when asked for. The sample files are named in GM order.
+const SF_NAMES = ["acoustic_grand_piano", "bright_acoustic_piano", "electric_grand_piano", "honkytonk_piano", "electric_piano_1", "electric_piano_2", "harpsichord", "clavinet", "celesta", "glockenspiel", "music_box", "vibraphone", "marimba", "xylophone", "tubular_bells", "dulcimer", "drawbar_organ", "percussive_organ", "rock_organ", "church_organ", "reed_organ", "accordion", "harmonica", "tango_accordion", "acoustic_guitar_nylon", "acoustic_guitar_steel", "electric_guitar_jazz", "electric_guitar_clean", "electric_guitar_muted", "overdriven_guitar", "distortion_guitar", "guitar_harmonics", "acoustic_bass", "electric_bass_finger", "electric_bass_pick", "fretless_bass", "slap_bass_1", "slap_bass_2", "synth_bass_1", "synth_bass_2", "violin", "viola", "cello", "contrabass", "tremolo_strings", "pizzicato_strings", "orchestral_harp", "timpani", "string_ensemble_1", "string_ensemble_2", "synth_strings_1", "synth_strings_2", "choir_aahs", "voice_oohs", "synth_choir", "orchestra_hit", "trumpet", "trombone", "tuba", "muted_trumpet", "french_horn", "brass_section", "synth_brass_1", "synth_brass_2", "soprano_sax", "alto_sax", "tenor_sax", "baritone_sax", "oboe", "english_horn", "bassoon", "clarinet", "piccolo", "flute", "recorder", "pan_flute", "blown_bottle", "shakuhachi", "whistle", "ocarina", "lead_1_square", "lead_2_sawtooth", "lead_3_calliope", "lead_4_chiff", "lead_5_charang", "lead_6_voice", "lead_7_fifths", "lead_8_bass__lead", "pad_1_new_age", "pad_2_warm", "pad_3_polysynth", "pad_4_choir", "pad_5_bowed", "pad_6_metallic", "pad_7_halo", "pad_8_sweep", "fx_1_rain", "fx_2_soundtrack", "fx_3_crystal", "fx_4_atmosphere", "fx_5_brightness", "fx_6_goblins", "fx_7_echoes", "fx_8_scifi", "sitar", "banjo", "shamisen", "koto", "kalimba", "bagpipe", "fiddle", "shanai", "tinkle_bell", "agogo", "steel_drums", "woodblock", "taiko_drum", "melodic_tom", "synth_drum", "reverse_cymbal", "guitar_fret_noise", "breath_noise", "seashore", "bird_tweet", "telephone_ring", "helicopter", "applause", "gunshot"];
+const SF_LIB = 'https://cdn.jsdelivr.net/npm/soundfont-player@0.12.0/dist/soundfont-player.min.js';
+const sf = { lib: null, inst: new Map(), loading: new Set(), failed: new Map() };
+function sfStatus(t) { const el = $('#sampStatus'); if (el) el.textContent = t; if (t) msg('Sampled instruments: ' + t); }
+function sfLoadLib() {
+  if (sf.lib) return sf.lib;
+  sf.lib = new Promise((res, rej) => { if (window.Soundfont) return res(window.Soundfont); const sc = document.createElement('script'); sc.src = SF_LIB; sc.onload = () => window.Soundfont ? res(window.Soundfont) : rej(new Error('library did not load')); sc.onerror = () => rej(new Error('could not fetch the soundfont-player library')); document.head.appendChild(sc); });
+  sf.lib.catch(e => { sfStatus(e.message + ': the built-in tones play instead'); midi.sampled = false; $('#midiSampled').checked = false; trapLiveGains(); });
+  return sf.lib;
+}
+function sfInstrument(prog) {   // the loaded player for a program, or null while it loads (loading starts here)
+  const have = sf.inst.get(prog); if (have) return have;
+  if (sf.failed.has(prog)) return null;   // tried and failed: the mode stays on the sine tone until the option is switched off and on again
+  if (!sf.loading.has(prog)) {
+    sf.loading.add(prog); sfStatus(`loading ${GM_NAMES[prog]}…`);
+    sfLoadLib().then(S => S.instrument(ensureCtx(), SF_NAMES[prog], { destination: masterOut })).then(inst => { sf.inst.set(prog, inst); sf.loading.delete(prog); sfStatus(`${sf.inst.size} instrument${sf.inst.size > 1 ? 's' : ''} ready`); trapLiveGains(); }).catch(e => { sf.loading.delete(prog); sf.failed.set(prog, String(e.message || e)); sfStatus(`${GM_NAMES[prog]} could not load (${e.message || e}); its mode keeps the sine tone`); trapLiveGains(); });
+  }
+  return null;
+}
+function sfPrefetch() { for (const u of trapUnits()) for (const v of midiVoicesOf(u)) sfInstrument(v.prog); }
+function sfStart(u, v) {   // one sampled note for one mode; the note goes through the unit's own gain so the energy decay can shape it
+  const inst = sfInstrument(v.prog); if (!inst) return false;
+  const ctx = ensureCtx();
+  if (!u.sampOut) { u.sampOut = ctx.createGain(); u.sampOut.connect(masterOut); }
+  u.sampOut.gain.value = effectiveGain(trackOf(u)) * trapEnv(u, trapTau(u));
+  const play = () => { const node = inst.play(v.note, ctx.currentTime, { gain: sfGain(inst, v), cents: v.cents, attack: v.again ? 0.25 : 0.01, release: 0.3 }); try { node.disconnect(); } catch (e) { } node.connect(u.sampOut); node.source.onended = () => { if (v.node === node && u.midi && u.midi.voices.includes(v)) { v.again = true; play(); } }; v.node = node; };   // a sample that ends while the mode still sounds is struck again softly
+  play(); return true;
+}
+// the sample files are quiet and uneven (a bass pluck peaks near 0.1), so each note is scaled to the level the sine tone would have
+function sfGain(inst, v) { inst._peaks = inst._peaks || {}; let pk = inst._peaks[v.note]; if (pk == null) { const b = inst.buffers && (inst.buffers[v.note] || inst.buffers[String(v.note)]); pk = 0.3; if (b) { const d = b.getChannelData(0); pk = 1e-4; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; } } inst._peaks[v.note] = pk; } return Math.min(24, 1.0 * (v.vel / 127) / pk); }
+function sfStop(v) { if (v.node) { const n = v.node; v.node = null; try { n.source.onended = null; n.stop(); } catch (e) { } } }
+const midiMenu = $('#midiMenu');
+function midiRefreshOutputs() {
+  const sel = $('#midiOut'), cur = midi.out ? midi.out.id : ''; sel.innerHTML = '<option value="">none (built-in tones only)</option>';
+  if (!midi.access) return;
+  for (const o of midi.access.outputs.values()) { const opt = document.createElement('option'); opt.value = o.id; opt.textContent = o.name + (o.manufacturer ? ' · ' + o.manufacturer : ''); sel.appendChild(opt); }
+  sel.value = cur; if (sel.value !== cur) { midiAllOff(); midi.out = null; trapLiveGains(); }
+  const n = midi.access.outputs.size; $('#midiStatus').textContent = n ? `${n} output${n > 1 ? 's' : ''} found` : 'no MIDI output found: connect a synth, or run a software synth or DAW';
+}
+async function midiInit() {
+  if (midi.access || midi.tried) return; midi.tried = true;
+  if (!navigator.requestMIDIAccess) { $('#midiStatus').textContent = inSandbox ? 'MIDI output is not available inside this preview: open the page on its own in Chrome or Edge. The file export still works.' : 'this browser has no Web MIDI; use Chrome or Edge, or export the file'; return; }
+  try { midi.access = await navigator.requestMIDIAccess({ sysex: false }); midi.access.onstatechange = midiRefreshOutputs; midiRefreshOutputs(); }
+  catch (e) { $('#midiStatus').textContent = 'MIDI access refused: ' + (e.message || e); }
+}
+$('#inspToggle').addEventListener('click', () => sheetOpen(!$('#inspector').classList.contains('open')));
+window.addEventListener('resize', () => { layout(); drawAll(); });
+$('#btnMidi').addEventListener('click', e => { e.stopPropagation(); addMenu.classList.remove('open'); chordMenu.classList.remove('open'); placeMenu(midiMenu); midiMenu.classList.toggle('open'); midiInit(); });
+$('#midiPanel').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => midiMenu.classList.remove('open'));
+$('#midiOut').addEventListener('change', e => { midiAllOff(); midi.out = midi.access ? midi.access.outputs.get(e.target.value) || null : null; trapLiveGains(); msg(midi.out ? `MIDI goes to ${midi.out.name}.` : 'MIDI output off.'); });
+$('#midiBend').addEventListener('change', e => { midiAllOff(); midi.bendRange = +e.target.value; });
+$('#binWhere').addEventListener('change', e => { midi.binWhere = e.target.value; for (const u of trapUnits()) if (u.live) trapRetune(u); });
+$('#roomK').addEventListener('change', e => { midi.roomK = +e.target.value || 5; e.target.value = roomK(); roomRoute(); for (const u of trapUnits()) if (u.live) trapRetune(u); });
+$('#midiSpace').addEventListener('change', e => { midi.space = e.target.value; ensureCtx(); roomRoute(); for (const u of trapUnits()) if (u.live) { routeUnit(u); trapRetune(u); } msg(midi.space === 'stereo' ? 'Stereo by ion position: each ion is heard where it stands in the chain, opposite motion in opposite phase.' : midi.space === 'binaural' ? 'Binaural: on headphones, each ion is a point in the room around you, one ion spacing = 0.6 m.' : midi.space === 'room' ? `Room: ${roomK()} loudspeakers in a line, each ion on the nearest. ` + $('#roomInfo').textContent + '.' : 'Mono: one voice per mode.'); });
+$('#midiBuiltin').addEventListener('change', e => { midi.builtin = e.target.value; for (const u of trapUnits()) if (u.live) trapRetune(u); trapLiveGains(); });
+$('#midiSampled').addEventListener('change', e => { midi.sampled = e.target.checked; if (midi.sampled) sfPrefetch(); else { for (const u of trapUnits()) if (u.midi) for (const v of u.midi.voices) sfStop(v); sf.failed.clear(); sfStatus(''); } trapLiveGains(); });
+$('#midiPanic').addEventListener('click', midiAllOff);
+window.addEventListener('pagehide', midiAllOff);
+// ---- standard MIDI file: type 1, 480 ticks per quarter at 120 bpm, so 960 ticks per second; one track per trap, one channel per mode
+const MIDI_TPS = 960;
+function vlq(n) { const b = [n & 127]; while ((n >>= 7) > 0) b.unshift((n & 127) | 128); return b; }
+function midiChunk(tag, bytes) { return [...tag].map(c => c.charCodeAt(0)).concat([(bytes.length >>> 24) & 255, (bytes.length >>> 16) & 255, (bytes.length >>> 8) & 255, bytes.length & 255], bytes); }
+function midiTrackBytes(events) {   // events: {tick, bytes}; meta events included as raw bytes
+  events.sort((a, b) => a.tick - b.tick || a.order - b.order); const out = []; let last = 0;
+  for (const e of events) { out.push(...vlq(Math.max(0, e.tick - last)), ...e.bytes); last = Math.max(last, e.tick); }
+  out.push(0, 0xFF, 0x2F, 0); return out;
+}
+function metaText(type, s) { const b = [...new TextEncoder().encode(s)]; return [0xFF, type, ...vlq(b.length), ...b]; }
+function buildMidiFile() {
+  const units = trapUnits().filter(u => effectiveGain(trackOf(u)) > 0), tracks = [];
+  tracks.push(midiTrackBytes([{ tick: 0, order: 0, bytes: metaText(3, 'joints-ions timeline') }, { tick: 0, order: 1, bytes: [0xFF, 0x51, 3, 0x07, 0xA1, 0x20] }, { tick: 0, order: 2, bytes: [0xFF, 0x58, 4, 4, 2, 24, 8] }]));
+  // channels: a voice takes a free channel at its start and gives it back at its end; more than 15 at once wrap round
+  const spans = []; let dropped = 0;
+  for (const u of units) { const tr = trackOf(u), p = u.params, dec = trapDecaySeconds(p), len = dec != null ? Math.min(p.duration, dec) : p.duration, t0 = tr.offset; for (const v of midiVoicesOf(u)) spans.push({ u, tr, v, t0, t1: t0 + len, leak: trapLeak(p) }); }
+  spans.sort((a, b) => a.t0 - b.t0);
+  const pool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15], busy = [];
+  for (const sp of spans) { for (let k = busy.length - 1; k >= 0; k--) if (busy[k].t1 <= sp.t0) { pool.push(busy[k].ch); busy.splice(k, 1); } if (!pool.length) { const b = busy.shift(); pool.push(b.ch); dropped++; } sp.ch = pool.shift(); busy.push(sp); }
+  for (const u of units) {
+    const tr = trackOf(u), ev = [], name = `${tr.name}${u.parent ? ' · part' : ''}: ${modeNamesOf(u.params)}`;
+    ev.push({ tick: 0, order: 0, bytes: metaText(3, name) });
+    for (const sp of spans.filter(x => x.u === u)) {
+      const { v, ch } = sp, T0 = Math.round(sp.t0 * MIDI_TPS), T1 = Math.max(T0 + 1, Math.round(sp.t1 * MIDI_TPS)), bend = midiBendValue(v.cents, midi.bendRange);
+      ev.push({ tick: T0, order: 1, bytes: [0xC0 | ch, v.prog] });
+      [[101, 0], [100, 0], [6, midi.bendRange], [38, 0], [101, 127], [100, 127]].forEach(([c, val], k) => ev.push({ tick: T0, order: 2 + k, bytes: [0xB0 | ch, c, val] }));
+      ev.push({ tick: T0, order: 8, bytes: [0xE0 | ch, bend & 127, bend >> 7] });
+      ev.push({ tick: T0, order: 9, bytes: [0xB0 | ch, 11, 127] });
+      ev.push({ tick: T0, order: 10, bytes: [0x90 | ch, v.note, v.vel] });
+      if (sp.leak > 0) { let lastE = 127; for (let s = 0.05; sp.t0 + s < sp.t1; s += 0.05) { const e = Math.round(127 * Math.exp(-sp.leak * s * 2.2)); if (e !== lastE) { lastE = e; ev.push({ tick: Math.round((sp.t0 + s) * MIDI_TPS), order: 11, bytes: [0xB0 | ch, 11, e] }); } } }
+      ev.push({ tick: T1, order: 12, bytes: [0x80 | ch, v.note, 0] });
+    }
+    tracks.push(midiTrackBytes(ev));
+  }
+  const header = midiChunk('MThd', [0, 1, (tracks.length >> 8) & 255, tracks.length & 255, (480 >> 8) & 255, 480 & 255]);
+  return { bytes: new Uint8Array([...header, ...tracks.flatMap(t => midiChunk('MTrk', t))]), notes: spans.length, dropped };
+}
+async function exportMidi() {
+  const { bytes, notes, dropped } = buildMidiFile();
+  if (!notes) { msg('Nothing to export: no audible ion trap or chord.', true); return; }
+  const note = `${notes} note${notes > 1 ? 's' : ''} exported${dropped ? `; ${dropped} overlapped beyond 15 channels and share one` : ''}.`;
+  if (window.ionSaveFile) { msg(await window.ionSaveFile('joints-ions.mid', new Blob([bytes], { type: 'audio/midi' })) + ' ' + note); return; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' })); a.download = 'joints-ions.mid'; a.click(); msg('MIDI download started. ' + note); } catch (e) { msg('Download not allowed here; open the page on its own to export.', true); }
+}
+$('#midiExport').addEventListener('click', () => { midiMenu.classList.remove('open'); exportMidi(); });
+$('#projMidi').addEventListener('click', exportMidi);
+// Record the room mix: play the whole timeline through the room bus and write one WAV channel per loudspeaker (32-bit float).
+async function recordRoom() {
+  const ctx = ensureCtx(); if (!roomTap) { msg('This browser cannot tap the room bus.', true); return; }
+  if (!trapUnits().some(u => effectiveGain(u.parent || u) > 0)) { msg('Nothing to record: no audible ion trap or chord.', true); return; }
+  const prevSpace = midi.space; midi.space = 'room'; roomRoute(); for (const u of trapUnits()) if (u.live) { routeUnit(u); trapRetune(u); }
+  $('#dlgProject').close(); stop(); state.playhead = 0; roomRec = { K: roomK(), chunks: [], frames: 0 }; play();
+  msg(`Recording the room mix: ${roomRec.K} channels, until the end of the timeline (or press stop).`);
+  await new Promise(res => { const iv = setInterval(() => { if (!state.playing) { clearInterval(iv); res(); } }, 100); });
+  const rec = roomRec; roomRec = null; midi.space = prevSpace; roomRoute(); for (const u of trapUnits()) if (u.live) { routeUnit(u); trapRetune(u); }
+  if (!rec.frames) { msg('Nothing was recorded.', true); return; }
+  const K = rec.K, n = rec.frames, bytes = new ArrayBuffer(44 + n * K * 4), v = new DataView(bytes), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * K * 4, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 3, true); v.setUint16(22, K, true); v.setUint32(24, ctx.sampleRate, true); v.setUint32(28, ctx.sampleRate * K * 4, true); v.setUint16(32, K * 4, true); v.setUint16(34, 32, true); str(36, 'data'); v.setUint32(40, n * K * 4, true);
+  let o = 44; for (const chunk of rec.chunks) { const len = chunk[0].length; for (let i = 0; i < len; i++) for (let c = 0; c < K; c++) { v.setFloat32(o, chunk[c][i], true); o += 4; } }
+  const name = `joints-ions-room-${K}ch.wav`, blob = new Blob([bytes], { type: 'audio/wav' }), note = `${K} channels, ${(n / ctx.sampleRate).toFixed(1)} s, 32-bit float at ${ctx.sampleRate} Hz: channel k is loudspeaker k, left to right.`;
+  if (window.ionSaveFile) { msg(await window.ionSaveFile(name, blob) + ' ' + note); return; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); msg('Room mix download started. ' + note); } catch (e) { msg('Download not allowed here; open the page on its own to record.', true); }
+}
+$('#projRoom').addEventListener('click', recordRoom);
+
+// ------------------------------------------------------------------ project save / load
+function serialize() {
+  return JSON.stringify({ version: 1, app: 'joints-ions-timeline', duration: state.duration, playhead: state.playhead, chords: state.chords, tracks: state.tracks.map(t => {
+    const base = { id: t.id, type: t.type, name: t.name, offset: t.offset, height: t.height, gain: t.gain, mute: !!t.mute, solo: !!t.solo };
+    if (t.type === 'audio') return { ...base, fileName: t.fileName, duration: t.buffer.duration };
+    if (t.type === 'trap') return { ...base, params: t.params };
+    if (t.type === 'chord') return { ...base, libName: t.libName ?? null, parts: t.parts.map(u => u.params) };
+    if (t.type === 'body') return { ...base, source: t.source, derivedFrom: t.derivedFrom ?? null, t: Array.from(t.t, v => +v.toFixed(4)), channels: t.channels.map(c => ({ name: c.name, min: c.min, max: c.max, shown: c.shown, values: Array.from(c.values, v => isFinite(v) ? +v.toFixed(4) : null) })) };
+    if (t.type === 'pose') return { ...base, items: t.items.map(it => ({ time: it.time, duration: it.duration, label: it.label, sub: it.sub, poseId: it.poseId ?? null, F1: it.F1 ?? null, F7: it.F7 ?? null, imgSrc: it.imgSrc ?? null })) };
+    return base;
+  }) }, null, 1);
+}
+function loadProject(obj) {
+  stop(); for (const u of trapUnits()) trapHear(u, false); state.tracks = []; state.multi = []; rows.innerHTML = ''; nextId = 1; let missingAudio = [];
+  for (const s of obj.tracks) {
+    let t = null;
+    if (s.type === 'trap') { t = { type: 'trap', params: { ...defaultTrapParams(), ...(s.params || {}) }, color: cssVar('--ion'), live: null, liveT0: performance.now(), phase: 'idle' }; const w = t.params.weights; trapBuild(t, true); if (Array.isArray(w) && w.length === t.modes.length) t.params.weights = w; }
+    else if (s.type === 'chord') { t = { type: 'chord', color: cssVar('--ion'), parts: [], editPart: 0, libName: s.libName || null }; t.parts = (s.parts || []).map(pp => newTrapUnit(pp, t)); if (!t.parts.length) t.parts.push(newTrapUnit(null, t)); }
+    else if (s.type === 'body') t = { type: 'body', source: s.source, derivedFrom: s.derivedFrom, color: cssVar('--body'), t: Float32Array.from(s.t), channels: s.channels.map((c, k) => ({ ...makeChannel(c.name, Float32Array.from(c.values, v => v == null ? NaN : v), k, [c.min, c.max]), shown: c.shown })) };
+    else if (s.type === 'pose') t = { type: 'pose', color: cssVar('--pose'), items: s.items.map(it => { const o = { ...it, img: null }; if (it.imgSrc) { o.img = new Image(); o.img.src = it.imgSrc; } return o; }) };
+    else if (s.type === 'audio') { missingAudio.push(s.fileName); continue; }
+    Object.assign(t, { name: s.name, offset: s.offset, height: s.height, gain: s.gain, mute: s.mute, solo: s.solo, id: s.id }); nextId = Math.max(nextId, s.id + 1); state.tracks.push(t);
+  }
+  if (Array.isArray(obj.chords)) { for (const d of obj.chords) if (d && d.name && Array.isArray(d.parts) && !state.chords.some(x => x.name === d.name)) state.chords.push(d); persistChords(); renderChordMenu(); }
+  layout();
+  state.playhead = obj.playhead || 0; state.selected = null; renderInspector(); fit();
+  msg(missingAudio.length ? `Project loaded. Add these audio files again: ${missingAudio.join(', ')}.` : 'Project loaded.');
+}
+// ------------------------------------------------------------------ record and save: js/ion-save.js does the work
+// The sphere's file is written straight from the tracks, like the MIDI export: every audible ion trap and chord, one event each,
+// as frequencies in units of the trap frequency, so pitch, spread and ring stay changeable. Instruments' timbres are not in it.
+function sphereScore() {
+  const units = trapUnits().filter(u => effectiveGain(trackOf(u)) > 0), ions = [], events = [], motion = [], wide = Math.max(1, (units.length - 1) * 0.5 / 2), total = units.reduce((s, u) => s + u.params.n, 0);
+  let first = 0, ref = 1, top = 1e-9, moving = 1e-9;
+  units.forEach((u, row) => {
+    const p = u.params, list = trapVoices(u), tot = list.reduce((s, x) => s + x.g, 0), leak = trapLeak(p) * 2.2, tau = leak > 0 ? 1 / leak : 0, dec = trapDecaySeconds(p), span = Math.max(1e-9, ...u.u.map(Math.abs)), pans = ionPans(u);
+    u.u.forEach((x, i) => ions.push({ index: first + i, xyz: [((units.length - 1) / 2 - row) * 0.5 / wide, 0, x / span] }));
+    const modes = list.map(({ m, f, g }) => {
+      let L = 0, R = 0; m.e.forEach((e, i) => { const th = (pans[i] + 1) * Math.PI / 4; L += e * Math.cos(th); R += e * Math.sin(th); });
+      const a = TRAP_LEVEL * g / tot * p.amp / 100 * effectiveGain(trackOf(u)), sc = midi.space === 'mono' ? 0 : 1 / Math.max(1e-9, Math.abs(L), Math.abs(R));
+      return { freq: f, rate: leak, gL: a * (sc ? L * sc : 1), gR: a * (sc ? R * sc : 1) };
+    });
+    events.push({ t: trackOf(u).offset, kind: u.parent ? 'chord' : 'trap', ion: -1, kick: [0, 0, 0], voice: -1, glide: 0, hold: dec != null ? Math.min(p.duration, dec) : p.duration, map: { f0: TRAP_HZ, gamma: 1, tau, delta: 0, lift: 0 }, modes });
+    const swings = list.map(({ m, f, g }) => { const disp = new Float32Array(3 * total); m.e.forEach((e, i) => { disp[3 * (first + i) + (m.axis === 'axial' ? 2 : 0)] = e * g / tot * p.amp / 100; }); ref = Math.max(ref, m.w); return { freq: f, disp }; });
+    for (let j = 0; j < 3 * total; j++) moving = Math.max(moving, swings.reduce((s, m) => s + Math.abs(m.disp[j]), 0));
+    motion.push({ unit: events[events.length - 1], modes: swings }); top = Math.max(top, Math.sqrt(modes.reduce((s, m) => s + m.gL ** 2 + m.gR ** 2, 0))); first += p.n;
+  });
+  events.sort((a, b) => a.t - b.t);
+  for (const e of events) for (const m of e.modes) { m.gL *= 0.35 / top; m.gR *= 0.35 / top; }
+  for (const b of motion) { b.event = events.indexOf(b.unit); for (const m of b.modes) m.disp = m.disp.map(v => v * 0.15 / moving); }
+  const far = Math.max(1, ...ions.map(o => Math.hypot(...o.xyz))); for (const o of ions) o.xyz = o.xyz.map(v => v / far);
+  const taus = events.map(e => e.map.tau).filter(t => t > 0);
+  return { header: { crystal: 'timeline', N: total, beta: 0, f0: TRAP_HZ, gamma: 1, tau: taus.length ? taus.reduce((a, b) => a + b) / taus.length : 4, delta: 0, lift: 0 }, work: null, camera: { position: [0, 3, 0], target: [0, 0, 0], up: [1, 0, 0], fov: 42, aspect: 2 }, ears: [-1, -1], ions, events, strokes: [], motion, omegaRef: ref, source: { tool: 'timeline', info: { traps: units.length } } };
+}
+let mixWas = null;
+window.ionHost = {
+  score: sphereScore, scoreAnytime: true, emptyText: 'Add an ion trap or a chord first. The sphere plays only those.',
+  afterText: () => state.tracks.some(t => !unitsOf(t).length) ? 'It holds the ion traps and chords, not the other tracks.' : '',
+  recordLabel: 'Record the full mix', againLabel: 'Record the full mix again', maxSeconds: 900,
+  canvases: () => [$('#ruler'), ...rows.querySelectorAll('canvas')],
+  async ready() { stop(); const ctx = ensureCtx(); return state.tracks.length ? { ctx, heard: mixOut } : null; },
+  // the whole timeline once from the start; a room mix is folded to stereo by ion position while this records
+  begin(done) { mixWas = { space: midi.space, loop: state.loop, sel: state.sel }; if (midi.space === 'room') { midi.space = 'stereo'; } state.loop = false; state.sel = null; state.playhead = 0; state.t0 = 0; drawAll(); play();
+    const last = Math.max(0.5, ...state.tracks.map(trackEnd)) + 0.4, iv = setInterval(() => { if (!state.playing || state.playhead >= last) { clearInterval(iv); done(); } }, 100); },
+  end() { if (state.playing) stop(); if (mixWas) { midi.space = mixWas.space; state.loop = mixWas.loop; state.sel = mixWas.sel; mixWas = null; updateOverlay(); } },
+  over(g, x, y, s) {   // track names and the playhead are page elements, not part of the canvases
+    const all = [...rows.querySelectorAll('canvas')].map(c => c.getBoundingClientRect()); if (!all.length) return; const left = x(all[0].left), top = y($('#ruler').getBoundingClientRect().top), end = y(all[all.length - 1].bottom);
+    g.font = `600 ${12 * s}px system-ui, sans-serif`; g.textBaseline = 'top'; g.lineWidth = 3 * s; g.strokeStyle = 'rgba(0,0,0,.7)'; g.fillStyle = '#fff';
+    for (const t of state.tracks) if (t.canvas) { const r = t.canvas.getBoundingClientRect(); g.strokeText(t.name, x(r.left) + 6 * s, y(r.top) + 5 * s); g.fillText(t.name, x(r.left) + 6 * s, y(r.top) + 5 * s); }
+    const px = left + (state.playhead - state.t0) * state.pps * s; if (px >= left) { g.fillStyle = cssVar('--accent') || '#E1903E'; g.fillRect(px - s, top, 2 * s, end - top); }
+  },
+};
+const dlgProject = $('#dlgProject');
+$('#btnProject').addEventListener('click', () => { $('#projText').value = ''; dlgProject.showModal(); });
+$('#projClose').addEventListener('click', () => dlgProject.close());
+$('#projCopy').addEventListener('click', async () => { const s = serialize(); $('#projText').value = s; try { await navigator.clipboard.writeText(s); msg('Project JSON copied.'); } catch (e) { msg('Clipboard refused; the JSON is in the text box, select and copy it.', true); } });
+$('#projDownload').addEventListener('click', async () => {
+  const data = serialize();
+  if (downloadsNS) { try { await downloadsNS.save({ filename: 'joints-ions-project.json', data }); msg('Project saved.'); } catch (e) { msg('Save declined or failed: ' + (e.message || e), true); } return; }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'joints-ions-project.json'; a.click(); msg('Download started.'); } catch (e) { msg('Download not allowed here; use Copy.', true); }
+});
+$('#projLoadFile').addEventListener('click', () => $('#fileProject').click());
+$('#fileProject').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; try { loadProject(JSON.parse(await f.text())); dlgProject.close(); } catch (err) { msg('Could not load project: ' + (err.message || err), true); } });
+$('#projLoadText').addEventListener('click', () => { try { loadProject(JSON.parse($('#projText').value)); dlgProject.close(); } catch (err) { msg('Could not parse the JSON: ' + (err.message || err), true); } });
+
+// ------------------------------------------------------------------ example project at start
+function startExample() {
+  layout(); drawAll(); loadStoredChords();
+  addTrapTrack();
+  fit(); msg('An ion trap track: five ions in the sway mode. Press play to hear it; pick a mode, pluck or strike it; add more trap tracks to layer them.');
+}
+startExample();
+</script>
+<script type="module">
+import { attachSave, saveFile } from '../../shared/js/ion-save.js';
+window.ionSaveFile = saveFile;
+window.ionRec = attachSave({ ...window.ionHost, into: document.getElementById('saveBar'), name: 'joints-ions', background: getComputedStyle(document.body).backgroundColor });
+</script>
+
+</body>
+</html>
