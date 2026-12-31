@@ -175,7 +175,17 @@ function exciteMode(p) {
   excite(a, -1, `mode ${p} (${crystal.omega[p].toFixed(3)} ω₀)`, true);
 }
 
-function excite(a, i, label, ignoreWindow, dir) {
+/** The first tap also has to start the audio, which takes a moment. Hold it until then so that it is heard, and keep
+ *  only the latest if there are more. If the audio is slow or fails, the ions still move. */
+let held = null;
+function excite(...kick) {
+  if (synth.ready) { exciteNow(...kick); return; }
+  const waiting = !!held; held = { kick, crystal };
+  const started = synth.init();
+  if (!waiting) Promise.race([started, new Promise(r => setTimeout(r, 1500))]).then(() => { const h = held; held = null; if (h.crystal === crystal) exciteNow(...h.kick); });
+}
+
+function exciteNow(a, i, label, ignoreWindow, dir) {
   const c = crystal, M = c.M;
   if (modeWindow && !ignoreWindow) { for (let p = 0; p < M; p++) if (c.omega[p] < modeWindow[0] || c.omega[p] > modeWindow[1]) a[p] = 0; }
   let micL, micR;
