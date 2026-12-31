@@ -496,7 +496,7 @@ function buildUI() {
   $('mic').value = settings.mic; $('mic').addEventListener('change', () => { settings.mic = $('mic').value; onSettings(); });
   $('sweep').checked = settings.sweep; $('sweep').addEventListener('change', () => { settings.sweep = $('sweep').checked; onSettings(); });
   $('rain').checked = settings.rain; $('rain').addEventListener('change', () => { settings.rain = $('rain').checked; synth.init(); setRain(settings.rain); onSettings(); });
-  $('reset').addEventListener('click', () => { const c = settings.crystal; settings = { ...DEFAULTS, crystal: c }; buildValues(); onSettings(); });
+  $('reset').addEventListener('click', () => { const c = settings.crystal; settings = { ...DEFAULTS, crystal: c }; setRain(settings.rain); buildValues(); onSettings(); });
   $('toggle-panel').addEventListener('click', () => { document.body.classList.toggle('panel-hidden'); resize(); setTimeout(resize, 280); });
   $('silence').addEventListener('click', () => { synth.clear(); voices.length = 0; });
   document.querySelectorAll('[data-named]').forEach(b => b.addEventListener('click', async () => { await synth.init(); exciteNamed(b.dataset.named); }));
