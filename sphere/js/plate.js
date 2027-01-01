@@ -285,7 +285,8 @@ for (const k of ['bearing', 'height']) { $(k).oninput = e => { spot[k] = +e.targ
 for (const k of ['pitch', 'spread', 'ring']) { $(k).oninput = e => { tune[k] = fromKnob(k, +e.target.value); applyTune(); }; $(k).onchange = savePlace; }
 $('reset').onclick = () => { Object.assign(tune, own()); applyTune(); savePlace(); };
 $('open').onclick = () => { $('open-err').hidden = true; $('dlg-open').showModal(); };
-$('phone').onclick = phone; $('tilt').onclick = toggleTilt; $('tilt').hidden = !matchMedia('(pointer: coarse)').matches || !('DeviceOrientationEvent' in window);
+$('phone').onclick = phone; $('phone').hidden = !window.claude;   // it keeps the recording in Claude's storage, which the website doesn't have
+ $('tilt').onclick = toggleTilt; $('tilt').hidden = !matchMedia('(pointer: coarse)').matches || !('DeviceOrientationEvent' in window);
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 const openText = (text, ex) => { try { load(text, ex); $('dlg-open').close(); $('paste').value = ''; return true; } catch (e) { $('open-err').textContent = e.message; $('open-err').hidden = false; if (!$('dlg-open').open) $('dlg-open').showModal(); return false; } };
 $('use').onclick = () => openText($('paste').value, false);

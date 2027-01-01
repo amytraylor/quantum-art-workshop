@@ -4,41 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quantum Art Workshop</title>
+<meta name="description" content="Play instruments made from trapped ions, keep what you make, and place it on a shared sphere of sound.">
 <link rel="icon" href="data:,">
-<style>
-:root { color-scheme: dark; }
-body { margin: 0 auto; max-width: 40rem; padding: 2.5rem 1rem; background: #000; color: #f3f0fa; font: 17px/1.5 Georgia, "Times New Roman", serif; }
-h1 { font-weight: 500; line-height: 1.1; } h2 { font-weight: 500; margin: 2rem 0 .5rem; }
-p, span { color: #b9b5ad; } a { color: #e1903e; } ul { list-style: none; margin: 0; padding: 0; } li { padding: .6rem 0; border-top: 1px solid #34343f; } li span { display: block; }
-</style>
+<link rel="stylesheet" href="site/course.css">
 </head>
 <body>
-<h1>Quantum Art Workshop</h1>
-<p>Play an ion trap, save what you made for the sphere, then open it there.</p>
-<h2>Instruments</h2>
-<ul>
-<li><a href="tools/ion-chain/">Ion Chain</a><span>Two to seven ions in a line: pluck, tickle or sing to them</span></li>
-<li><a href="tools/ion-trap/">Ion Trap</a><span>Several species in one trap, each with its own note</span></li>
-<li><a href="tools/paul-trap/">Paul Trap</a><span>One ion, whose path is the waveform</span></li>
-<li><a href="tools/sway-and-breathing/">Sway and Breathing</a><span>The modes of a small trap</span></li>
-<li><a href="tools/ion-cloud/">Ion Cloud</a><span>Crystals of 30 to 1000 ions: tap, drag and draw</span></li>
-<li><a href="tools/timeline/">Joints and ions timeline</a><span>Traps, chords, audio and movement on tracks</span></li>
-</ul>
-<h2>Sphere</h2>
-<ul>
-<li><a href="sphere/collective.html">Collective sphere</a><span>One numbered plate for each student, all around you</span></li>
-<li><a href="sphere/">One recording on the sphere</a><span>Opens a recording from any of the instruments</span></li>
-</ul>
-<h2>Earlier interactives</h2>
-<ul>
-<li><a href="interactives/ion-sims/collective-ion-motion.html">Collective ion motion</a><span>Sway and Breathing with sideways modes too</span></li>
-<li><a href="interactives/ion-sims/spatial-listening.html">Spatial listening</a><span>Hear the ions from inside a sphere, on headphones</span></li>
-<li><a href="interactives/ion-sims/spatial-listening-revised.html">Spatial listening, revised</a><span>One voice per ion. Not listened to yet</span></li>
-<li><a href="interactives/ion-sims/testing-protocol.html">Testing protocol</a><span>A worksheet to fill in while you explore Spatial listening</span></li>
-<li><a href="interactives/sway-and-breathing-first/">Sway and Breathing, first version</a><span>The modes along the chain</span></li>
-<li><a href="interactives/trap-modes/">Trap modes to instruments</a><span>How the modes of a trap become an instrument</span></li>
-<li><a href="interactives/ion-drumhead/">Ion drumhead</a><span>64 ions to hit, on screen or on a Launchpad X</span></li>
-<li><a href="interactives/sphere-studies/">Sphere studies</a><span>Early ideas for plates, sections, motion and sound</span></li>
-</ul>
+<nav class="bar" aria-label="Course"><a href="./">Quantum Art Workshop</a><a href="session-1/">First session</a><a href="#instruments">Instruments</a><a href="#sphere">Sphere</a><a href="worksheets/">Worksheets</a></nav>
+<main>
+<header class="open">
+  <h1>Quantum Art Workshop</h1>
+  <p>Play instruments made from trapped ions. Keep what you make, then place it on a sphere of sound with everyone else’s.</p>
+  <a class="button" href="session-1/">Go to the first session</a>
+</header>
+<figure class="chain">
+  <canvas tabindex="0" role="img" aria-label="Seven glowing ions in a line. Drag one and let go, or press the arrow keys, and the others answer."></canvas>
+  <figcaption>Seven ions in a line. Drag one and let go. The motion is worked out as you watch, and slowed down far enough to see.</figcaption>
+</figure>
+
+<section id="sessions">
+  <h2>Four sessions</h2>
+  <p>For ages 12 to 20. Each one opens with some science and a demonstration, and then the time is yours. You don’t need to know any physics or write any code.</p>
+  <ol class="rows">
+    <li><span class="soft">January</span><div><h3><a href="session-1/">Light as Material</a></h3><p>How ions move together, and what that sounds like.</p></div></li>
+    <li><span class="soft">February</span><div><h3>Light as Messenger</h3></div></li>
+    <li><span class="soft">March</span><div><h3>Light as Information</h3></div></li>
+    <li><span class="soft">April</span><div><h3>Light as Experience</h3><p>Stepping inside the sphere that everyone has made.</p></div></li>
+  </ol>
+  <p class="soft" style="margin-top:1rem">The themes after January may still change.</p>
+</section>
+
+<section id="instruments">
+  <h2>Instruments</h2>
+  <p>Every one of these can save a recording for the sphere. Start anywhere, with the sound low.</p>
+  <ul class="tools">
+    <li><a href="tools/sway-and-breathing/"><img src="site/pictures/sway-and-breathing.jpg" alt="" width="600" height="400"><h3>Sway and Breathing</h3><p>Hear each way a short line of ions can move.</p></a></li>
+    <li><a href="tools/ion-chain/"><img src="site/pictures/ion-chain.jpg" alt="" width="600" height="400"><h3>Ion Chain</h3><p>Pluck, tickle or sing to two to seven ions in a line.</p></a></li>
+    <li><a href="tools/ion-cloud/"><img src="site/pictures/ion-cloud.jpg" alt="" width="600" height="400"><h3>Ion Cloud</h3><p>Tap, drag and draw on crystals of 30 to 1000 ions.</p></a></li>
+    <li><a href="tools/ion-trap/"><img src="site/pictures/ion-trap.jpg" alt="" width="600" height="400"><h3>Ion Trap</h3><p>Load different kinds of ion. Each has its own note.</p></a></li>
+    <li><a href="tools/paul-trap/"><img src="site/pictures/paul-trap.jpg" alt="" width="600" height="400"><h3>Paul Trap</h3><p>Listen to the path of a single ion.</p></a></li>
+    <li><a href="tools/timeline/"><img src="site/pictures/timeline.jpg" alt="" width="600" height="400"><h3>Joints and ions timeline</h3><p>Arrange traps, chords, audio and movement in time. Easiest on a computer.</p></a></li>
+  </ul>
+</section>
+
+<section id="sphere">
+  <h2>The sphere</h2>
+  <p>A recording here is a list of what the ions did, written as text. The sphere makes the sound fresh from it each time, so its pitch, spread and ring can still be changed while it plays.</p>
+  <ul class="rows plain">
+    <li><div><h3><a href="sphere/">One recording on the sphere</a></h3><p>Open your own recording and move it around you.</p></div></li>
+    <li><div><h3><a href="sphere/collective.html">Collective sphere</a></h3><p>One numbered plate for each person. Walk among them. In a session, it runs from the laptop in the room.</p></div></li>
+  </ul>
+</section>
+
+<section id="more">
+  <h2>More to use</h2>
+  <ul class="rows plain">
+    <li><div><h3><a href="worksheets/">Worksheets</a></h3><p>One page for each tool, to print or read on screen.</p></div></li>
+    <li><div><h3><a href="interactives/">Earlier interactives</a></h3><p>The studies that led to these instruments, and ideas set aside along the way.</p></div></li>
+  </ul>
+</section>
+<footer>Made by Amy Traylor and Greg von Winckel for STEMarts Lab, as art practice as research. <a href="https://github.com/amytraylor/quantum-art-workshop">See how it is made</a></footer>
+</main>
+<script type="module" src="site/chain.js"></script>
 </body>
 </html>

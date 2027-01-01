@@ -1,0 +1,18 @@
+/* Worksheets: paper on screen and in print. Loaded after course.css. */
+:root { color-scheme: light; --bg: #fff; --ink: #1a1820; --soft: #5a5666; --line: #b9b5c2; --amber: #94500f; --peri: #4a5aa8; }
+main { width: min(50rem, 100% - 2.5rem); padding-bottom: 4rem; }
+h1 { margin-top: 1.5rem; font-size: clamp(2rem, 5vw, 2.8rem); }
+h2 { margin: 2rem 0 .6rem; font-size: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th { text-align: left; font-weight: 500; color: var(--soft); }
+th, td { width: 50%; padding: .6rem .7rem; border: 1px solid var(--line); vertical-align: top; }
+td { height: 5.5rem; }
+li { padding: .15rem 0; }
+.fill { display: inline-block; min-width: 9rem; border-bottom: 1px solid var(--ink); }
+.draft { font: 13px/1 var(--sans); color: var(--soft); border: 1px solid var(--line); border-radius: 1rem; padding: .2rem .6rem; margin-right: .4rem; }
+@media print {
+  @page { margin: 16mm; }
+  body { font-size: 11.5pt; } main { width: auto; padding: 0; } .noprint { display: none; }
+  h1 { margin-top: 0; font-size: 24pt; } h2 { font-size: 15pt; break-after: avoid; } tr, li { break-inside: avoid; } td { height: 22mm; }
+  a { color: inherit; text-decoration: none; }
+}
