@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sphere sound</title>
+<meta name="claude:search" content="A live 3D sphere of class plates that sounds like the ion trap moving it. One low drone stands for the RF drive, each plate sings at its own secular frequency, and plates facing you are loudest while the rest fade. Controls switch to a square-wave digital drive, tune the tones to a pentatonic scale and set the trap depth. Web Audio and p5.js sketch.">
+<style>
+/* VOICE: a studio sketchbook page for a generative artwork, calm and exact
+   IDEA: a planetarium globe on its stand, seen at night, heard as well as seen
+   PICTURE: the live sphere itself, with the sound switch right under it
+   COLOUR and TYPE: near-black ground, barium-ion teal accent, plate hues; system sans
+   LAYOUT: small nav and title, the sphere, then sound and trap controls */
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#121a23;--ink:#e8eef2;--dim:#9aa8b4;--line:#243241;--acc:#3fd0bd;--warn:#ff7a6b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:.2em 0 .25em;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:18px max(5vw,16px) 6px;max-width:1240px;margin:0 auto}
+.nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
+.nav a{text-decoration:none;color:var(--dim);padding:6px 0}
+.nav a[aria-current]{color:var(--ink);border-bottom:2px solid var(--acc)}
+.lede{color:var(--dim);max-width:64ch;margin:0}
+</style>
+<header class="top">
+  <nav class="nav"><a href="index.html">All examples</a><a href="plates.html">Plates</a><a href="sections.html">Sections</a><a href="paul.html">Paul motion</a><a href="sound.html" aria-current="page">Sound</a></nav>
+  <h1>Sound</h1>
+  <p class="lede">A low drone stands for the RF drive. Each plate sings at its own secular frequency, smaller plates higher, and fades as it turns away from you.</p>
+</header>
+
+<style>
+.stage{position:relative;height:min(58vh,680px);min-height:320px;touch-action:none;cursor:grab}
+.stage canvas{display:block}
+.hint{position:absolute;left:max(5vw,16px);bottom:10px;margin:0;font-size:13px;color:var(--dim);pointer-events:none}
+.status{position:absolute;right:max(5vw,16px);bottom:10px;margin:0;font-size:13px;color:var(--dim);pointer-events:none;font-variant-numeric:tabular-nums}
+.status b{color:var(--warn);font-weight:600}
+</style>
+<div class="stage" id="stage"><p class="hint">Drag to turn</p><p class="status" id="status"></p></div>
+
+<style>
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px;padding:16px max(5vw,16px) 40px;max-width:1240px;margin:0 auto;border-top:1px solid var(--line)}
+.panel h2{font-size:17px;margin:0 0 6px;color:var(--dim);font-weight:500}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.6em;align-items:center;gap:10px;min-height:44px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+button{font:inherit;font-size:16px;color:var(--bg);background:var(--acc);border:0;border-radius:8px;padding:0 20px;min-height:48px;cursor:pointer;margin-bottom:6px}
+button[aria-pressed=true]{background:var(--panel);color:var(--ink);outline:1px solid var(--acc)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.readout{margin:.6em 0 0;font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.note{color:var(--dim);font-size:13px;margin:.8em 0 0}
+</style>
+<section class="panel">
+  <div>
+    <h2>Sound</h2>
+    <button type="button" id="play" aria-pressed="false">Start sound</button>
+    <label class="row" for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.5"><output id="volOut">50%</output></label>
+    <label class="chk"><input type="checkbox" id="scale"> Tune tones to a pentatonic scale</label>
+    <p class="note">The tremolo on every tone runs at the drive frequency: it is the shimmer you see, heard.</p>
+  </div>
+  <div>
+    <h2>Trap</h2>
+    <label class="row" for="q">RF depth q <input type="range" id="q" min="0.05" max="1.1" step="0.01" value="0.40"><output id="qOut">0.40</output></label>
+    <label class="chk"><input type="checkbox" id="square"> Square-wave drive (a digital ion trap)</label>
+    <label class="chk"><input type="checkbox" id="cool" checked> Laser cooling</label>
+    <p class="readout" id="readout"></p>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.min.js"></script>
+<script>
+{
+// ---------- Data: one entry per class (sample values) ----------
+const CLASSES = [
+  { name: 'Creative coding I',  n: 14 }, { name: 'Sound and image', n: 9 },
+  { name: 'Photo as data',      n: 12 }, { name: 'Generative drawing', n: 6 },
+  { name: 'Physical computing', n: 11 }, { name: 'Art and research', n: 8 },
+  { name: 'Motion studies',     n: 15 }, { name: 'Making maps', n: 10 },
+];
+const MAXP = 16, K = 1.0, SUB = 16, LOSS = 0.6;
+const DRIVE_HZ = 3, OMEGA = 2*Math.PI*DRIVE_HZ;   // drive frequency on screen and in the tremolo
+
+// ---------- Vector helpers ----------
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const mul = (a, k) => [a[0]*k, a[1]*k, a[2]*k];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+const flat = (v, c) => sub(v, mul(c, dot(v, c)));
+const fract = x => x - Math.floor(x);
+const randn = () => Math.sqrt(-2*Math.log(Math.random() || 1e-9)) * Math.cos(2*Math.PI*Math.random());
+const rotateAbout = (v, ax, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return add(add(mul(v, c), mul(cross(ax, v), s)), mul(ax, dot(ax, v)*(1 - c))); };
+
+// ---------- Drive waveform and the Mathieu equation ----------
+const ctl = { q: 0.40, a: 0, cool: true, square: false, scale: false, vol: 0.5 };
+const drive = x => ctl.square ? (Math.cos(x) >= 0 ? 1 : -1) : Math.cos(x);    // sine, or the digital trap's square wave
+function mathieuTrace(a, q, steps = 120) {
+  const h = Math.PI/steps, f = (t, y) => [y[1], -(a - 2*q*drive(2*t))*y[0]];
+  const run = y => { let t = 0;
+    for (let i = 0; i < steps; i++) {
+      const k1 = f(t, y), k2 = f(t + h/2, [y[0] + h/2*k1[0], y[1] + h/2*k1[1]]);
+      const k3 = f(t + h/2, [y[0] + h/2*k2[0], y[1] + h/2*k2[1]]), k4 = f(t + h, [y[0] + h*k3[0], y[1] + h*k3[1]]);
+      y = [y[0] + h/6*(k1[0] + 2*k2[0] + 2*k3[0] + k4[0]), y[1] + h/6*(k1[1] + 2*k2[1] + 2*k3[1] + k4[1])]; t += h;
+    }
+    return y; };
+  return run([1, 0])[0] + run([0, 1])[1];
+}
+const betaOf = (a, q) => { const tr = mathieuTrace(a, q); return Math.abs(tr) < 2 ? Math.acos(tr/2)/Math.PI : NaN; };
+
+// ---------- Area samples and plates ----------
+const M = 2000, GA = Math.PI * (3 - Math.sqrt(5));
+const SX = new Float32Array(M), SY = new Float32Array(M), SZ = new Float32Array(M);
+for (let i = 0; i < M; i++) { const y = 1 - 2*(i + 0.5)/M, r = Math.sqrt(1 - y*y), th = GA*i; SX[i] = r*Math.cos(th); SY[i] = y; SZ[i] = r*Math.sin(th); }
+const TOTAL = CLASSES.reduce((a, c) => a + c.n, 0);
+const plates = CLASSES.slice(0, MAXP).map((c, i, all) => {
+  const y = 1 - 2*(i + 0.5)/all.length, r = Math.sqrt(1 - y*y), th = GA*i;
+  const W = [r*Math.cos(th), y, r*Math.sin(th)];
+  return { name: c.name, target: c.n/TOTAL, W, e1: unit(flat(Math.abs(W[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], W)),
+           axis: unit([Math.sin(i*2.1), Math.cos(i*1.3), Math.sin(i*0.7 + 1)]), speed: 0.03 + 0.05*fract(i*0.618034),
+           u: [randn()*0.04, randn()*0.04], v: [0, 0], qk: 0.94 + 0.12*fract(i*0.618034 + 0.3),
+           c: W, w: 0, frac: 0, hue: (i*0.618034 + 0.08) % 1, flash: 0, beta: NaN };
+});
+const counts = new Float64Array(plates.length);
+function adaptAreas() {
+  counts.fill(0);
+  for (let s = 0; s < M; s++) { let best = -1e9, bi = 0;
+    for (let i = 0; i < plates.length; i++) { const p = plates[i], v = SX[s]*p.c[0] + SY[s]*p.c[1] + SZ[s]*p.c[2] + p.w; if (v > best) { best = v; bi = i; } }
+    counts[bi]++; }
+  let mean = 0;
+  for (let i = 0; i < plates.length; i++) { const p = plates[i]; p.frac = counts[i]/M; p.w += K*(p.target - p.frac); mean += p.w; }
+  mean /= plates.length; for (const p of plates) p.w -= mean;
+}
+
+// ---------- Motion: wells drift, plate centers follow the Mathieu equation ----------
+let simT = 0, losses = 0;
+function moveWells(dt) { for (const p of plates) { p.W = unit(rotateAbout(p.W, p.axis, p.speed*dt)); p.e1 = unit(flat(rotateAbout(p.e1, p.axis, p.speed*dt), p.W)); } }
+function moveIons(dt) {
+  const h = dt/SUB, gamma = ctl.cool ? 0.6 : 0, w2 = OMEGA*OMEGA/4;
+  for (const p of plates) {
+    const q = ctl.q * p.qk, aa = [ctl.a, -ctl.a];
+    for (let k = 0; k < 2; k++) {
+      let u = p.u[k], v = p.v[k], t = simT;
+      const acc = (uu, vv, tt) => -w2*(aa[k] - 2*q*drive(OMEGA*tt))*uu - gamma*vv;
+      for (let s = 0; s < SUB; s++) {
+        const a1 = acc(u, v, t), a2 = acc(u + h/2*v, v + h/2*a1, t + h/2);
+        const a3 = acc(u + h/2*(v + h/2*a1), v + h/2*a2, t + h/2), a4 = acc(u + h*(v + h/2*a2), v + h*a3, t + h);
+        u += h*(v + h/6*(a1 + a2 + a3)); v += h/6*(a1 + 2*a2 + 2*a3 + a4); t += h;
+      }
+      v += randn() * 0.2 * Math.sqrt(dt);
+      p.u[k] = u; p.v[k] = v;
+    }
+    const r = Math.hypot(p.u[0], p.u[1]);
+    if (r > LOSS || !isFinite(r)) { p.u = [randn()*0.03, randn()*0.03]; p.v = [0, 0]; p.flash = 1; losses++; }
+    p.flash = Math.max(0, p.flash - dt*1.5);
+    const e2 = cross(p.W, p.e1), rr = Math.hypot(p.u[0], p.u[1]);
+    const dir = rr > 1e-9 ? mul(add(mul(p.e1, p.u[0]), mul(e2, p.u[1])), 1/rr) : p.e1;
+    p.c = unit(add(mul(p.W, Math.cos(rr)), mul(dir, Math.sin(rr))));
+  }
+  simT += dt;
+}
+
+// ---------- Turning the sphere ----------
+let R = [1,0,0, 0,1,0, 0,0,1];
+const mat = (A, B) => { const C = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C[r*3+c] = A[r*3]*B[c] + A[r*3+1]*B[3+c] + A[r*3+2]*B[6+c]; return C; };
+const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c,0,s, 0,1,0, -s,0,c]; };
+const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1,0,0, 0,c,-s, 0,s,c]; };
+function orthonormalize() { const x = unit([R[0], R[3], R[6]]), y0 = [R[1], R[4], R[7]], y = unit(sub(y0, mul(x, dot(x, y0)))), z = cross(x, y); R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; }
+const rotForGL = () => [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
+const facing = c => R[6]*c[0] + R[7]*c[1] + R[8]*c[2];      // +1: straight at you, -1: far side
+let dragging = false, lastX = 0, lastY = 0, velX = 0, velY = 0, radius = 200;
+function attachPointer(el) {
+  el.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; velX = velY = 0; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - lastX, dy = e.clientY - lastY, k = 1/radius; R = mat(rotY(dx*k), mat(rotX(-dy*k), R)); velX = dx*k*60; velY = dy*k*60; lastX = e.clientX; lastY = e.clientY; });
+  const up = () => { dragging = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+function stepRotation(dt) { if (dragging) return; velX *= Math.exp(-2.5*dt); velY *= Math.exp(-2.5*dt); R = mat(rotY((velX + 0.05)*dt), mat(rotX(-velY*dt), R)); orthonormalize(); }
+
+// ---------- Sound ----------
+// drone (RF) ─┐
+// plate tones ─ tremolo at the drive frequency ─┴─ master ─ compressor ─ speakers
+let audio = null;
+const PENTA = [0, 2, 4, 7, 9];
+function toScale(f) {
+  const m = 69 + 12*Math.log2(f/440), oct = Math.floor(m/12), deg = m - oct*12;
+  let best = PENTA[0], bd = 99;
+  for (const d of [...PENTA, 12]) if (Math.abs(d - deg) < bd) { bd = Math.abs(d - deg); best = d; }
+  return 440*Math.pow(2, (oct*12 + best - 69)/12);
+}
+function plateFreq(p) {
+  // secular frequency → pitch; smaller plates (fewer students, tighter) sit higher
+  const f = 220 * Math.pow(p.beta/0.215, 0.7) * Math.sqrt((1/plates.length)/p.target);
+  return ctl.scale ? toScale(f) : f;
+}
+function startAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  const ctx = new AC();
+  const master = ctx.createGain(); master.gain.value = ctl.vol;
+  const comp = ctx.createDynamicsCompressor();
+  master.connect(comp); comp.connect(ctx.destination);
+  const drone = ctx.createOscillator(), lp = ctx.createBiquadFilter(), dGain = ctx.createGain();
+  drone.type = ctl.square ? 'square' : 'sine'; drone.frequency.value = 55;
+  lp.type = 'lowpass'; lp.frequency.value = 600; dGain.gain.value = 0.10;
+  drone.connect(lp); lp.connect(dGain); dGain.connect(master);
+  const trem = ctx.createGain(); trem.gain.value = 0.7; trem.connect(master);
+  const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+  lfo.frequency.value = DRIVE_HZ; lfoGain.gain.value = 0.3; lfo.connect(lfoGain); lfoGain.connect(trem.gain);
+  const voices = plates.map(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 220; g.gain.value = 0; o.connect(g); g.connect(trem); o.start(); return { o, g }; });
+  drone.start(); lfo.start();
+  audio = { ctx, master, drone, voices };
+  return true;
+}
+function stopAudio() { if (audio) { audio.ctx.close(); audio = null; } }
+function updateAudio() {
+  if (!audio) return;
+  const now = audio.ctx.currentTime;
+  audio.master.gain.setTargetAtTime(ctl.vol, now, 0.05);
+  audio.drone.type = ctl.square ? 'square' : 'sine';
+  plates.forEach((p, i) => {
+    const v = audio.voices[i], f = facing(p.c);
+    let g = 0.16 * Math.pow(Math.max(0, (f + 0.2)/1.2), 2) / Math.sqrt(plates.length);
+    if (isNaN(p.beta) || p.flash > 0.3) g = 0;                       // escaping or reloading: silent
+    v.g.gain.setTargetAtTime(g, now, 0.08);
+    if (!isNaN(p.beta)) v.o.frequency.setTargetAtTime(plateFreq(p), now, 0.05);
+  });
+}
+
+// ---------- Controls ----------
+const playBtn = document.getElementById('play');
+playBtn.addEventListener('click', () => {
+  if (audio) { stopAudio(); playBtn.textContent = 'Start sound'; playBtn.setAttribute('aria-pressed', 'false'); return; }
+  if (startAudio()) { playBtn.textContent = 'Stop sound'; playBtn.setAttribute('aria-pressed', 'true'); updateBetas(); updateAudio(); }
+  else playBtn.textContent = 'Sound is not available in this browser';
+});
+const bind = (id, key, out, fmt) => { const el = document.getElementById(id);
+  el.addEventListener('input', () => { ctl[key] = +el.value; if (out) document.getElementById(out).textContent = fmt(ctl[key]); updateBetas(); }); };
+bind('vol', 'vol', 'volOut', v => Math.round(v*100) + '%');
+bind('q', 'q', 'qOut', v => v.toFixed(2));
+for (const id of ['square', 'cool', 'scale']) { const el = document.getElementById(id); el.addEventListener('change', () => { ctl[id] = el.checked; updateBetas(); }); }
+function updateBetas() {
+  for (const p of plates) p.beta = betaOf(ctl.a, ctl.q*p.qk);
+  const b = betaOf(ctl.a, ctl.q), ro = document.getElementById('readout');
+  ro.innerHTML = isNaN(b) ? '<strong>Unstable</strong>: plates are lost and reloaded, and fall silent while they escape.'
+    : `Secular frequency ≈ <strong>${(b/2).toFixed(3)} Ω</strong>${ctl.square ? ' with the square-wave drive' : ''}.`;
+}
+updateBetas();
+
+// ---------- Shaders ----------
+const VERT = `
+precision highp float;
+attribute vec3 aPosition;
+uniform mat4 uModelViewMatrix;
+uniform mat4 uProjectionMatrix;
+uniform mat3 uRot;
+varying vec3 vObj;
+varying vec3 vView;
+void main() { vObj = aPosition; vec3 p = uRot * aPosition; vView = p; gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(p, 1.0); }`;
+const FRAG = `
+precision highp float;
+#define MAXP 16
+uniform vec4 uPlate[MAXP];   // xyz = plate center, w = weight
+uniform vec4 uWell[MAXP];    // xyz = well center, w = loss flash
+uniform vec4 uInfo[MAXP];    // x = hue
+uniform int uCount;
+varying vec3 vObj;
+varying vec3 vView;
+vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h*6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+void main() {
+  vec3 p = normalize(vObj);
+  float b1 = -1e9, b2 = -1e9, flash = 0.0, mark = 0.0, ring = 0.0;
+  vec3 c1 = vec3(0.0), c2 = vec3(0.0);
+  vec4 info = vec4(0.0);
+  for (int i = 0; i < MAXP; i++) {
+    if (i >= uCount) break;
+    float s = dot(p, uPlate[i].xyz) + uPlate[i].w;
+    if (s > b1) { b2 = b1; c2 = c1; b1 = s; c1 = uPlate[i].xyz; info = uInfo[i]; flash = uWell[i].w; }
+    else if (s > b2) { b2 = s; c2 = uPlate[i].xyz; }
+    float dw = acos(clamp(dot(p, uWell[i].xyz), -1.0, 1.0));
+    ring = max(ring, 1.0 - smoothstep(0.003, 0.006, abs(dw - 0.03)));
+    float di = acos(clamp(dot(p, uPlate[i].xyz), -1.0, 1.0));
+    mark = max(mark, 1.0 - smoothstep(0.010, 0.015, di));
+  }
+  vec3 g = (c1 - c2) - p * dot(p, c1 - c2);
+  float d = (b1 - b2) / max(length(g), 1e-4);
+  vec3 col = hsv(info.x, 0.52, 0.86);
+  col *= 0.86 + 0.14 * smoothstep(0.0, 0.25, d);
+  col = mix(col, vec3(1.0, 0.48, 0.42), flash * 0.7);
+  col = mix(col, vec3(0.03, 0.05, 0.07), 1.0 - smoothstep(0.004, 0.010, d));
+  col = mix(col, vec3(0.25, 0.82, 0.74), ring);
+  col = mix(col, vec3(1.0), mark);
+  vec3 n = normalize(vView);
+  col *= 0.40 + 0.70 * max(dot(n, normalize(vec3(-0.45, -0.55, 0.70))), 0.0);
+  col += vec3(0.25, 0.82, 0.74) * pow(1.0 - max(n.z, 0.0), 3.0) * 0.30;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// ---------- p5 sketch ----------
+const stage = document.getElementById('stage'), statusEl = document.getElementById('status');
+let frames = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+new p5(s => {
+  let sh;
+  s.setup = () => {
+    s.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+    const cnv = s.createCanvas(stage.clientWidth, stage.clientHeight, s.WEBGL);
+    radius = Math.min(s.width, s.height) * 0.42;
+    sh = s.createShader(VERT, FRAG); s.noStroke(); attachPointer(cnv.elt);
+    for (let k = 0; k < 30; k++) adaptAreas();
+    if (!running) statusEl.textContent = 'Paused for reduced motion: tap the sphere to run';
+    cnv.elt.addEventListener('pointerdown', () => { running = true; });
+  };
+  s.windowResized = () => { s.resizeCanvas(stage.clientWidth, stage.clientHeight); radius = Math.min(s.width, s.height) * 0.42; };
+  s.draw = () => {
+    const dt = Math.min(0.04, s.deltaTime/1000 || 0.016);
+    if (running) { moveWells(dt); moveIons(dt); stepRotation(dt); }
+    adaptAreas();
+    if (frames % 3 === 0) updateAudio();
+    s.background(11, 15, 20);
+    s.shader(sh);
+    const pd = [], wd = [], inf = [];
+    for (const p of plates) { pd.push(p.c[0], p.c[1], p.c[2], p.w); wd.push(p.W[0], p.W[1], p.W[2], p.flash); inf.push(p.hue, 0, 0, 0); }
+    sh.setUniform('uPlate', pd); sh.setUniform('uWell', wd); sh.setUniform('uInfo', inf);
+    sh.setUniform('uCount', plates.length); sh.setUniform('uRot', rotForGL());
+    s.sphere(radius, 72, 54);
+    if (++frames % 10 === 0 && running) statusEl.innerHTML = losses ? `Lost and reloaded: <b>${losses}</b>` : 'All plates trapped';
+  };
+}, stage);
+
+window.__sphere = { stats: () => ({ frames, losses, plates: plates.length,
+  freqs: plates.map(p => Math.round(plateFreq(p))), betaSine: betaOf(0, 0.4),
+  maxAreaError: Math.max(...plates.map(p => Math.abs(p.frac - p.target))) }),
+  startSound: () => { playBtn.click(); return !!audio; } };
+}
+</script>
+</body>
+</html>

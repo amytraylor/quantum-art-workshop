@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sphere sections</title>
+<meta name="claude:search" content="A live 3D sphere of class plates, each split into one section per student. Sections breathe, swelling and shrinking while pushing their neighbors inside the plate, and each shows a placeholder pattern where a student's sketch will go. Tap a section to see whose it is; breathing and tapping are modules you can switch off. Nested weighted Voronoi, p5.js shader sketch.">
+<style>
+/* VOICE: a studio sketchbook page for a generative artwork, calm and exact
+   IDEA: a planetarium globe on its stand, seen at night
+   PICTURE: the live sphere itself, filling the first screen
+   COLOUR and TYPE: near-black ground, barium-ion teal accent, plate hues; system sans
+   LAYOUT: small nav and title, the sphere, then modules and the tapped section */
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#121a23;--ink:#e8eef2;--dim:#9aa8b4;--line:#243241;--acc:#3fd0bd}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:.2em 0 .25em;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:18px max(5vw,16px) 6px;max-width:1240px;margin:0 auto}
+.nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
+.nav a{text-decoration:none;color:var(--dim);padding:6px 0}
+.nav a[aria-current]{color:var(--ink);border-bottom:2px solid var(--acc)}
+.lede{color:var(--dim);max-width:62ch;margin:0}
+</style>
+<header class="top">
+  <nav class="nav"><a href="index.html">All examples</a><a href="plates.html">Plates</a><a href="sections.html" aria-current="page">Sections</a><a href="paul.html">Paul motion</a><a href="sound.html">Sound</a></nav>
+  <h1>Sections</h1>
+  <p class="lede">Every student gets a section inside their class's plate. Sections swell and shrink and push on their neighbors, while each plate keeps its total area.</p>
+</header>
+
+<style>
+.stage{position:relative;height:min(64vh,720px);min-height:340px;touch-action:none;cursor:grab}
+.stage canvas{display:block}
+.hint{position:absolute;left:max(5vw,16px);bottom:10px;margin:0;font-size:13px;color:var(--dim);pointer-events:none}
+</style>
+<div class="stage" id="stage"><p class="hint">Drag to turn · tap a section</p></div>
+
+<style>
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px 40px;padding:16px max(5vw,16px) 40px;max-width:1240px;margin:0 auto;border-top:1px solid var(--line)}
+.panel h2{font-size:17px;margin:0 0 6px;color:var(--dim);font-weight:500}
+.mods label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:16px}
+.mods input{width:22px;height:22px;accent-color:var(--acc)}
+.picked{background:var(--panel);border-radius:10px;padding:14px 16px;min-height:96px}
+.picked strong{display:block;font-size:20px;line-height:1.25}
+.picked p{margin:.3em 0 0;color:var(--dim);font-size:15px}
+.note{color:var(--dim);font-size:13px;margin:.8em 0 0}
+input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+</style>
+<section class="panel">
+  <div class="mods">
+    <h2>Modules</h2>
+    <label><input type="checkbox" id="mBreath" checked> Breathing sections</label>
+    <label><input type="checkbox" id="mTap" checked> Tap to open a section</label>
+    <label><input type="checkbox" id="mDrift" checked> Plates drift</label>
+    <p class="note">Switch everything off and the sphere simply rests. Switch on only breathing and drift for the generative mode.</p>
+  </div>
+  <div>
+    <h2>Opened section</h2>
+    <div class="picked" id="picked" aria-live="polite"><strong>Nothing opened yet</strong><p>Tap any section on the sphere.</p></div>
+    <p class="note">Sample classes and counts. The patterns stand in for each student's own sketch.</p>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.min.js"></script>
+<script>
+{
+// ---------- Data: one entry per class (sample values) ----------
+const CLASSES = [
+  { name: 'Creative coding I',  n: 14 },
+  { name: 'Sound and image',    n: 9 },
+  { name: 'Photo as data',      n: 12 },
+  { name: 'Generative drawing', n: 6 },
+  { name: 'Physical computing', n: 11 },
+  { name: 'Art and research',   n: 8 },
+  { name: 'Motion studies',     n: 15 },
+  { name: 'Making maps',        n: 10 },
+];
+const MAXP = 16, MAXS = 32;   // must match the shader; MAXS = most students in one class
+const K = 1.0;
+
+// ---------- Vector helpers ----------
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const mul = (a, k) => [a[0]*k, a[1]*k, a[2]*k];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+const flat = (v, c) => sub(v, mul(c, dot(v, c)));
+const capRadius = f => Math.acos(1 - 2*f);
+const fract = x => x - Math.floor(x);
+
+// ---------- Area samples ----------
+const M = 2500, GA = Math.PI * (3 - Math.sqrt(5));
+const SX = new Float32Array(M), SY = new Float32Array(M), SZ = new Float32Array(M);
+for (let i = 0; i < M; i++) {
+  const y = 1 - 2*(i + 0.5)/M, r = Math.sqrt(1 - y*y), th = GA*i;
+  SX[i] = r*Math.cos(th); SY[i] = y; SZ[i] = r*Math.sin(th);
+}
+
+// ---------- Plates ----------
+const TOTAL = CLASSES.reduce((a, c) => a + c.n, 0);
+const plates = CLASSES.slice(0, MAXP).map((c, i, all) => {
+  const y = 1 - 2*(i + 0.5)/all.length, r = Math.sqrt(1 - y*y), th = GA*i;
+  const pos = [r*Math.cos(th), y, r*Math.sin(th)];
+  const up = Math.abs(pos[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  return { name: c.name, n: Math.min(c.n, MAXS), target: c.n/TOTAL, c: pos, v: [0, 0, 0], w: 0,
+           t1: unit(flat(up, pos)), spin: 0, hue: (i*0.618034 + 0.08) % 1, frac: 0, r: capRadius(c.n/TOTAL) };
+});
+const counts = new Float64Array(plates.length);
+
+function adaptAreas() {
+  counts.fill(0);
+  for (let s = 0; s < M; s++) {
+    let best = -1e9, bi = 0;
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i], v = SX[s]*p.c[0] + SY[s]*p.c[1] + SZ[s]*p.c[2] + p.w;
+      if (v > best) { best = v; bi = i; }
+    }
+    counts[bi]++;
+  }
+  let mean = 0;
+  for (let i = 0; i < plates.length; i++) { const p = plates[i]; p.frac = counts[i]/M; p.w += K*(p.target - p.frac); mean += p.w; }
+  mean /= plates.length;
+  for (const p of plates) p.w -= mean;
+}
+
+function drift(dt, t, noise) {
+  for (let i = 0; i < plates.length; i++) {
+    const p = plates[i], t2 = cross(p.c, p.t1);
+    const a = noise(i*7.3, t*0.07) * Math.PI * 4;
+    let f = add(mul(p.t1, Math.cos(a)*0.06), mul(t2, Math.sin(a)*0.06));
+    for (let j = 0; j < plates.length; j++) {
+      if (i === j) continue;
+      const q = plates[j], ang = Math.acos(Math.min(1, Math.max(-1, dot(p.c, q.c)))), want = 0.85*(p.r + q.r);
+      if (ang < want) f = add(f, mul(unit(flat(sub(p.c, q.c), p.c)), (want - ang)*0.8));
+    }
+    p.v = flat(add(mul(p.v, Math.exp(-1.5*dt)), mul(f, dt)), p.c);
+    const sp = Math.hypot(p.v[0], p.v[1], p.v[2]);
+    if (sp > 0.25) p.v = mul(p.v, 0.25/sp);
+    p.spin += dt * 0.05 * (i % 2 ? 1 : -1);          // each plate slowly turns on itself
+  }
+  for (const p of plates) { p.c = unit(add(p.c, mul(p.v, dt))); p.t1 = unit(flat(p.t1, p.c)); }
+}
+
+// ---------- Students inside a plate ----------
+// Seeds sit on a sunflower spiral around the plate center. These formulas are
+// repeated in the shader, so the page and the picture always agree.
+function studentSeed(p, k) {
+  const rr = p.r*0.72*Math.sqrt((k + 0.5)/p.n), ang = k*2.39996 + p.spin;
+  const t2 = cross(p.c, p.t1);
+  const dir = add(mul(p.t1, Math.cos(ang)), mul(t2, Math.sin(ang)));
+  return add(mul(p.c, Math.cos(rr)), mul(dir, Math.sin(rr)));
+}
+function studentWeight(p, i, k, time, breath) {
+  const ph = fract(k*0.618034 + i*0.414214)*6.2832, sp = 0.5 + 0.6*fract(k*0.754877 + i*0.569840);
+  return breath * 0.5*p.r*p.r/p.n * Math.sin(time*sp + ph);
+}
+function locate(pt, time, breath) {           // which plate and which student own this point?
+  let best = -1e9, pi = 0;
+  plates.forEach((p, i) => { const v = dot(pt, p.c) + p.w; if (v > best) { best = v; pi = i; } });
+  const p = plates[pi];
+  let bs = -1e9, k1 = 0;
+  for (let k = 0; k < p.n; k++) {
+    const v = dot(pt, studentSeed(p, k)) + studentWeight(p, pi, k, time, breath);
+    if (v > bs) { bs = v; k1 = k; }
+  }
+  return { plate: pi, k: k1 };
+}
+
+// ---------- Turning the sphere ----------
+let R = [1,0,0, 0,1,0, 0,0,1];
+const mat = (A, B) => { const C = new Array(9);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C[r*3+c] = A[r*3]*B[c] + A[r*3+1]*B[3+c] + A[r*3+2]*B[6+c];
+  return C; };
+const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c,0,s, 0,1,0, -s,0,c]; };
+const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1,0,0, 0,c,-s, 0,s,c]; };
+function orthonormalize() {
+  const x = unit([R[0], R[3], R[6]]), y0 = [R[1], R[4], R[7]];
+  const y = unit(sub(y0, mul(x, dot(x, y0)))), z = cross(x, y);
+  R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+}
+const rotForGL = () => [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
+const unturn = v => [R[0]*v[0] + R[3]*v[1] + R[6]*v[2], R[1]*v[0] + R[4]*v[1] + R[7]*v[2], R[2]*v[0] + R[5]*v[1] + R[8]*v[2]];
+
+// ---------- Modules ----------
+const mods = { breath: true, tap: true, drift: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+const mBreath = document.getElementById('mBreath'), mTap = document.getElementById('mTap'), mDrift = document.getElementById('mDrift');
+mDrift.checked = mods.drift;
+mBreath.addEventListener('change', () => { mods.breath = mBreath.checked; });
+mTap.addEventListener('change', () => { mods.tap = mTap.checked; if (!mods.tap) { selected = [-1, -1]; showPicked(null); } });
+mDrift.addEventListener('change', () => { mods.drift = mDrift.checked; });
+
+let selected = [-1, -1];
+const pickedEl = document.getElementById('picked');
+function showPicked(hit) {
+  pickedEl.innerHTML = '<strong></strong><p></p>';
+  const [h, p] = pickedEl.children;
+  if (!hit) { h.textContent = 'Nothing opened yet'; p.textContent = 'Tap any section on the sphere.'; return; }
+  const pl = plates[hit.plate];
+  h.textContent = `${pl.name}: student ${hit.k + 1} of ${pl.n}`;
+  p.textContent = 'This is where that student’s sketch would open, full screen or in a viewport.';
+}
+
+// ---------- Pointer: drag turns, a short tap opens a section ----------
+let dragging = false, lastX = 0, lastY = 0, velX = 0, velY = 0, downX = 0, downY = 0, downT = 0;
+let radius = 200, eyeZ = 800, breathTime = 0, canvasEl = null;
+function attachPointer(el) {
+  el.addEventListener('pointerdown', e => { dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; downT = performance.now(); velX = velY = 0; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY, k = 1/radius;
+    R = mat(rotY(dx*k), mat(rotX(-dy*k), R));
+    velX = dx*k*60; velY = dy*k*60; lastX = e.clientX; lastY = e.clientY;
+  });
+  el.addEventListener('pointerup', e => {
+    dragging = false;
+    if (mods.tap && Math.hypot(e.clientX - downX, e.clientY - downY) < 8 && performance.now() - downT < 450) tapAt(e.clientX, e.clientY);
+  });
+  el.addEventListener('pointercancel', () => { dragging = false; });
+}
+function tapAt(cx, cy) {
+  const rect = canvasEl.getBoundingClientRect();
+  const x = cx - rect.left - rect.width/2, y = cy - rect.top - rect.height/2;
+  const d = unit([x, y, -eyeZ]);                         // ray from the camera through the tap
+  const b = eyeZ*d[2], c = eyeZ*eyeZ - radius*radius, disc = b*b - c;
+  if (disc < 0) { selected = [-1, -1]; showPicked(null); return; }
+  const t = -b - Math.sqrt(disc);
+  const hitPt = [d[0]*t/radius, d[1]*t/radius, (eyeZ + d[2]*t)/radius];
+  const hit = locate(unit(unturn(hitPt)), breathTime, mods.breath ? 1 : 0);
+  selected = [hit.plate, hit.k];
+  showPicked(hit);
+}
+function stepRotation(dt) {
+  if (dragging) return;
+  velX *= Math.exp(-2.5*dt); velY *= Math.exp(-2.5*dt);
+  R = mat(rotY((velX + (mods.drift ? 0.06 : 0))*dt), mat(rotX(-velY*dt), R));
+  orthonormalize();
+}
+
+// ---------- Shaders ----------
+const VERT = `
+precision highp float;
+attribute vec3 aPosition;
+uniform mat4 uModelViewMatrix;
+uniform mat4 uProjectionMatrix;
+uniform mat3 uRot;
+varying vec3 vObj;
+varying vec3 vView;
+void main() {
+  vObj = aPosition;
+  vec3 p = uRot * aPosition;
+  vView = p;
+  gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(p, 1.0);
+}`;
+const FRAG = `
+precision highp float;
+#define MAXP 16
+#define MAXS 32
+uniform vec4 uPlate[MAXP];   // xyz = center, w = weight
+uniform vec4 uInfo[MAXP];    // x = hue, y = students, z = cap radius, w = plate index
+uniform vec4 uFrame[MAXP];   // xyz = the plate's own north, w = its spin
+uniform int uCount;
+uniform float uTime;
+uniform float uBreath;
+uniform vec2 uSel;           // selected plate and student, or -1
+varying vec3 vObj;
+varying vec3 vView;
+vec3 hsv(float h, float s, float v) {
+  vec3 k = clamp(abs(mod(h*6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  return v * mix(vec3(1.0), k, s);
+}
+void main() {
+  vec3 p = normalize(vObj);
+  // Level 1: which plate (class)?
+  float b1 = -1e9, b2 = -1e9;
+  vec3 c1 = vec3(0.0), c2 = vec3(0.0);
+  vec4 info = vec4(0.0), frame = vec4(0.0);
+  for (int i = 0; i < MAXP; i++) {
+    if (i >= uCount) break;
+    float s = dot(p, uPlate[i].xyz) + uPlate[i].w;
+    if (s > b1) { b2 = b1; c2 = c1; b1 = s; c1 = uPlate[i].xyz; info = uInfo[i]; frame = uFrame[i]; }
+    else if (s > b2) { b2 = s; c2 = uPlate[i].xyz; }
+  }
+  vec3 g = (c1 - c2) - p * dot(p, c1 - c2);
+  float dPlate = (b1 - b2) / max(length(g), 1e-4);
+
+  // Level 2: which student inside that plate?
+  float n = info.y, rp = info.z, pi = info.w;
+  vec3 t1 = frame.xyz, t2 = cross(c1, t1);
+  float s1 = -1e9, s2 = -1e9, k1 = 0.0;
+  vec3 q1 = c1, q2 = c1;
+  for (int k = 0; k < MAXS; k++) {
+    float fk = float(k);
+    if (fk >= n) break;
+    float rr = rp * 0.72 * sqrt((fk + 0.5) / n);
+    float ang = fk * 2.39996 + frame.w;
+    vec3 q = c1 * cos(rr) + (t1 * cos(ang) + t2 * sin(ang)) * sin(rr);
+    float ph = fract(fk*0.618034 + pi*0.414214) * 6.2832;
+    float sp = 0.5 + 0.6 * fract(fk*0.754877 + pi*0.569840);
+    float s = dot(p, q) + uBreath * 0.5 * rp * rp / n * sin(uTime * sp + ph);
+    if (s > s1) { s2 = s1; q2 = q1; s1 = s; q1 = q; k1 = fk; }
+    else if (s > s2) { s2 = s; q2 = q; }
+  }
+  vec3 gs = (q1 - q2) - p * dot(p, q1 - q2);
+  float dSec = (s1 - s2) / max(length(gs), 1e-4);
+
+  // A placeholder "sketch" for each student: stripes, rings, dots or waves
+  float rs = rp / sqrt(max(n, 1.0));
+  vec3 e1 = normalize(t1 - q1 * dot(t1, q1)), e2 = cross(q1, e1);
+  vec2 uv = vec2(dot(p - q1, e1), dot(p - q1, e2)) / rs;
+  float kind = mod(k1 + pi * 3.0, 4.0), h = fract(k1 * 0.618034 + pi * 0.31);
+  float pat;
+  if (kind < 0.5)      pat = 0.5 + 0.5 * sin(uv.x * 9.0 + uTime * 1.3);
+  else if (kind < 1.5) pat = 0.5 + 0.5 * sin(length(uv) * 12.0 - uTime * 1.8);
+  else if (kind < 2.5) pat = 1.0 - smoothstep(0.18, 0.26, length(fract(uv * 2.2 + vec2(uTime * 0.15, 0.0)) - 0.5));
+  else                 pat = 0.5 + 0.5 * sin(uv.x * 5.0 + uTime) * sin(uv.y * 5.0 - uTime * 0.7);
+  vec3 col = hsv(fract(info.x + (h - 0.5) * 0.10), 0.50, 0.70 + 0.22 * h);
+  col *= 0.86 + 0.22 * pat;
+
+  bool sel = abs(uSel.x - pi) < 0.5 && abs(uSel.y - k1) < 0.5;
+  if (sel) col = mix(col, vec3(1.0), 0.25);
+  col = mix(col, col * 0.45, 1.0 - smoothstep(0.002, 0.005, dSec));                 // student borders
+  if (sel) col = mix(col, vec3(0.25, 0.82, 0.74), 1.0 - smoothstep(0.004, 0.009, dSec));
+  col = mix(col, vec3(0.03, 0.05, 0.07), 1.0 - smoothstep(0.005, 0.011, dPlate));   // class borders
+
+  vec3 nrm = normalize(vView);
+  col *= 0.40 + 0.70 * max(dot(nrm, normalize(vec3(-0.45, -0.55, 0.70))), 0.0);
+  col += vec3(0.25, 0.82, 0.74) * pow(1.0 - max(nrm.z, 0.0), 3.0) * 0.30;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const plateData = () => { const a = []; for (const p of plates) a.push(p.c[0], p.c[1], p.c[2], p.w); return a; };
+const infoData = () => { const a = []; plates.forEach((p, i) => a.push(p.hue, p.n, p.r, i)); return a; };
+const frameData = () => { const a = []; for (const p of plates) a.push(p.t1[0], p.t1[1], p.t1[2], p.spin); return a; };
+
+// ---------- p5 sketch ----------
+const stage = document.getElementById('stage');
+let frames = 0;
+new p5(s => {
+  let sh, t = 0;
+  const fitCamera = () => {
+    radius = Math.min(s.width, s.height) * 0.42;
+    eyeZ = (s.height/2) / Math.tan(Math.PI/6);
+    s.perspective(Math.PI/3, s.width/s.height, eyeZ/10, eyeZ*10);
+    s.camera(0, 0, eyeZ, 0, 0, 0, 0, 1, 0);
+  };
+  s.setup = () => {
+    s.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+    const cnv = s.createCanvas(stage.clientWidth, stage.clientHeight, s.WEBGL);
+    canvasEl = cnv.elt;
+    fitCamera();
+    sh = s.createShader(VERT, FRAG);
+    s.noStroke();
+    attachPointer(cnv.elt);
+    for (let k = 0; k < 30; k++) adaptAreas();
+  };
+  s.windowResized = () => { s.resizeCanvas(stage.clientWidth, stage.clientHeight); fitCamera(); };
+  s.draw = () => {
+    const dt = Math.min(0.05, s.deltaTime/1000 || 0.016);
+    if (mods.drift) { t += dt; drift(dt, t, (x, y) => s.noise(x, y)); }
+    if (mods.breath) breathTime += dt;
+    adaptAreas();
+    stepRotation(dt);
+    s.background(11, 15, 20);
+    s.shader(sh);
+    sh.setUniform('uPlate', plateData());
+    sh.setUniform('uInfo', infoData());
+    sh.setUniform('uFrame', frameData());
+    sh.setUniform('uCount', plates.length);
+    sh.setUniform('uTime', breathTime);
+    sh.setUniform('uBreath', mods.breath ? 1 : 0);
+    sh.setUniform('uSel', selected);
+    sh.setUniform('uRot', rotForGL());
+    s.sphere(radius, 72, 54);
+    frames++;
+  };
+}, stage);
+
+window.__sphere = {
+  stats: () => ({ frames, plates: plates.length, maxAreaError: Math.max(...plates.map(p => Math.abs(p.frac - p.target))) }),
+  tapCenter: () => { const r = canvasEl.getBoundingClientRect(); tapAt(r.left + r.width/2, r.top + r.height/2); return pickedEl.textContent; },
+};
+}
+</script>
+</body>
+</html>

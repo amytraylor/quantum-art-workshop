@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sphere examples</title>
+<meta name="claude:search" content="A set of four live p5.js sketches that build a sphere of student work step by step: class plates sized by student count, breathing student sections, plates that move like ions in a Paul trap, and sound that fades as plates turn away. Each sketch is one self-contained HTML page. Generative art, ion trap physics, interactive globe.">
+<style>
+/* VOICE: a studio sketchbook index, calm and exact
+   IDEA: a planetarium program card listing tonight's four shows
+   PICTURE: a drawn globe cut into plates beside the list
+   COLOUR and TYPE: near-black ground, barium-ion teal accent, plate hues; system sans
+   LAYOUT: title and globe, then the four sketches as a numbered running order */
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#121a23;--ink:#e8eef2;--dim:#9aa8b4;--line:#243241;--acc:#3fd0bd}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 .3em;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 48px;align-items:center;padding:clamp(28px,5vw,64px) max(5vw,16px) 12px;max-width:1240px;margin:0 auto}
+.hero p{color:var(--dim);max-width:58ch;margin:0 0 .8em}
+.globe{width:100%;max-width:360px;justify-self:center}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.globe{max-width:240px;order:-1}}
+</style>
+<header class="hero">
+  <div>
+    <h1>Sphere examples</h1>
+    <p>Four small p5.js sketches that build the student sphere one idea at a time. Each one is a single HTML file you can save, open, and pull apart.</p>
+    <p><a href="https://claude.ai/artifact/77uyEDBAB3ZtHPPrRBPs73">Back to the planning whiteboard</a></p>
+  </div>
+  <svg class="globe" viewBox="0 0 200 200" role="img" aria-label="A globe divided into colored plates">
+    <defs><radialGradient id="sh" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient><clipPath id="cl"><circle cx="100" cy="100" r="88"/></clipPath></defs>
+    <g clip-path="url(#cl)">
+      <rect width="200" height="200" fill="#6f63c9"/>
+      <path d="M0 0H120C110 40 70 60 30 70L0 80Z" fill="#c675d8"/>
+      <path d="M120 0H200V90C160 95 130 70 120 40Z" fill="#d16a7b"/>
+      <path d="M200 90V200H120C125 150 150 110 200 90Z" fill="#b59b52"/>
+      <path d="M0 80L30 70C50 110 60 160 50 200H0Z" fill="#4fa9c9"/>
+      <path d="M30 70C70 60 110 40 120 40C130 70 160 95 200 90C150 110 125 150 120 200H50C60 160 50 110 30 70Z" fill="#7a6ad6"/>
+      <g fill="none" stroke="#0b0f14" stroke-width="2.2"><path d="M30 70C70 60 110 40 120 40C130 70 160 95 200 90"/><path d="M120 0C110 40 120 40 120 40"/><path d="M30 70C50 110 60 160 50 200"/><path d="M200 90C150 110 125 150 120 200"/><path d="M0 80L30 70"/></g>
+      <circle cx="100" cy="100" r="88" fill="url(#sh)"/>
+    </g>
+    <circle cx="100" cy="100" r="88" fill="none" stroke="#3fd0bd" stroke-opacity=".5" stroke-width="1.5"/>
+  </svg>
+</header>
+
+<style>
+.list{list-style:none;margin:0 auto;padding:12px max(5vw,16px) 24px;max-width:1240px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.list li{background:var(--panel);border-radius:12px;padding:18px 18px 16px;border:1px solid var(--line)}
+.list h2{font-size:21px;margin:0 0 .25em;line-height:1.2}
+.list h2 a{color:var(--ink);text-decoration:none}
+.list h2 a::after{content:" →";color:var(--acc)}
+.list p{margin:0;color:var(--dim);font-size:15px}
+.list .shows{margin-top:.6em;color:var(--ink);font-size:14px}
+</style>
+<ol class="list">
+  <li><h2><a href="plates.html">Plates</a></h2><p>Each class is a plate whose area matches its share of the students. The plates wander and keep their areas.</p><p class="shows">Weighted spherical Voronoi, measured and corrected every frame</p></li>
+  <li><h2><a href="sections.html">Sections</a></h2><p>One section per student inside each plate. Sections breathe and push each other; tap one to open it.</p><p class="shows">Nested cells, placeholder sketches, modules you switch on and off</p></li>
+  <li><h2><a href="paul.html">Paul motion</a></h2><p>Plate centers move like trapped ions around wells that follow a score. Push q past the edge and plates are lost.</p><p class="shows">Mathieu equation, stability chart, a turning ring like Helios</p></li>
+  <li><h2><a href="sound.html">Sound</a></h2><p>A drone for the RF drive, a tone per plate at its secular frequency, fading as plates turn away.</p><p class="shows">Web Audio, square-wave digital drive, pentatonic tuning</p></li>
+</ol>
+
+<style>
+.next{padding:8px max(5vw,16px) 48px;max-width:1240px;margin:0 auto}
+.next h2{font-size:19px;margin:0 0 .4em}
+.next ul{margin:0;padding-left:1.2em;color:var(--dim);max-width:70ch}
+.next li{margin:.3em 0}
+.note{color:var(--dim);font-size:13px;margin:1.2em 0 0}
+</style>
+<section class="next">
+  <h2>Where this goes next</h2>
+  <ul>
+    <li>Real student sketches: draw each p5 sketch into one shared image (an atlas) and let the shader show the right tile in each section.</li>
+    <li>Trap layouts as the score: wells placed on a honeycomb lattice wrapped onto the sphere, with its 12 pentagons, moved by synthetic “DC” waveforms.</li>
+    <li>Other views: the same scene rendered as a dome fisheye, a VR skybox and AR, most easily by moving the shader into three.js.</li>
+  </ul>
+  <p class="note">All class names and counts are samples. Change the CLASSES list at the top of each sketch's script.</p>
+</section>
+</body>
+</html>
