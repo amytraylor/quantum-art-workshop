@@ -175,7 +175,7 @@ function swing(s) {
   for (let k = 0; k <= n; k++) { const d = m.at(end * k / n); for (let i = 0; i < d.length; i += 3) top = Math.max(top, Math.hypot(d[i], d[i + 1], d[i + 2])); }
   return top > 1e-6 ? SWING / top : 1;
 }
-const TOOLS = { 'ion-cloud': 'Ion Cloud', 'ion-chain': 'Ion Chain', 'ion-trap': 'Ion Trap', 'paul-trap': 'Paul Trap', sway: 'Sway and Breathing', timeline: 'the timeline' };
+const TOOLS = { 'ion-cloud': 'Ion Cloud', 'ion-chain': 'Ion Chain', 'ion-trap': 'Ion Trap', 'paul-trap': 'Paul Trap', sway: 'Sway and Breathing', 'ion-drumhead': 'Ion drumhead', timeline: 'the timeline' };
 function load(text, example) {
   const s = check(text);
   stop(); score = s; raw = text; isExample = example; shareId = null; if (unsub) { unsub(); unsub = null; }

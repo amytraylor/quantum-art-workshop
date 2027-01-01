@@ -48,3 +48,4 @@ figcaption { font-size: 1rem; max-width: 62ch; }
 .steps li li { padding: .2rem 0; }
 .steps p:last-child { margin-bottom: 0; }
 @media (max-width: 34rem) { .rows > li { grid-template-columns: 1fr; } .steps > li { grid-template-columns: 2.3rem minmax(0, 1fr); } section { padding: 2.2rem 0; } }
+.draft { font: 13px/1 var(--sans); color: var(--soft); border: 1px solid var(--line); border-radius: 1rem; padding: .2rem .6rem; margin-left: .3rem; white-space: nowrap; }

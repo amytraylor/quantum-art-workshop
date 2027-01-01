@@ -10,7 +10,7 @@ The interactives made before the shared collection, copied here unchanged on 1 J
 | `ion-sims/testing-protocol.html` | A worksheet to fill in while exploring Spatial listening. Live on the website. Part 4 is about Wekinator and ChucK and can be skipped | `wekinator_p5js`, `ion-sims/` |
 | `sway-and-breathing-first/` | The first, smaller Sway and Breathing. Live on the website | `writingcodetoplaydolls.github.io`, `processing/swaybreathing/` |
 | `trap-modes/` | Explainer: how the modes of a trap become an instrument | Claude artifact "Trap modes to instruments", 23 December 2026 |
-| `ion-drumhead/` | 64 ions as an 8 by 8 drum, for the screen or a Launchpad X. **Not tried on a real Launchpad yet** | Ion trap musical instrument chat |
+| `ion-drumhead/` | Moved to `tools/ion-drumhead` on 1 January 2027, when it learned to save for the sphere. This folder only forwards old links | Ion trap musical instrument chat |
 | `sphere-studies/` | Four studies for the sphere: plates, sections, Paul trap motion and sound. They use one plate per class; the sphere now uses one plate per student | Claude artifact "Sphere examples", 11 December 2026 |
 | `ar-constellations/` | Glowing and singing constellations. These are sketches for the AstroTour[AR] editor at xr.stemarts.com and **do not run on their own** | Rebuilt from the November AR chat |
 
