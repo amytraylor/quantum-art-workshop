@@ -2,7 +2,7 @@
 
 A recording is plain text. It holds numbers, not audio: which notes sounded, when, how strongly, and how the ions moved. That is why pitch, spread and ring can still be changed while the sphere plays it. Sound, picture and video files are for keeping; the sphere never plays from them.
 
-`shared/js/ioncloud-score.js` is the only reader and writer. Tools: ion-cloud, ion-chain, ion-trap, paul-trap, sway, timeline.
+`shared/js/ioncloud-score.js` is the only reader and writer. Tools: ion-cloud, ion-chain, ion-trap, paul-trap, sway, ion-drumhead, timeline.
 
 ## The text
 
@@ -46,6 +46,7 @@ A knob starts at the header's value. Turning it changes every event by the same 
 
 - `voice -1`: a struck note that rings and dies away. Ion Cloud and the timeline use this.
 - `voice 0` or more: a continuing sound. A later event with the same number moves it to new values over `glide` seconds. Modes are matched by their place in the list. The small traps use this.
+- The drumhead uses one continuing voice for each of its 16 notes. A `hit` adds to whatever that note is still doing. A `bend` carries ringing notes to new pitches after the coupling, ring time or scale moves.
 - `hold`: seconds until the sound is released, or -1 to ring freely.
 - `tau 0` with `rate 0`: does not die away. The ring knob has no effect on it.
 
@@ -54,6 +55,7 @@ A knob starts at the header's value. Turning it changes every event by the same 
 - Frequencies come from each instrument's own trap equations, moved into hearing range by `f0`.
 - In the small traps, how strong each mode is comes from measuring the instrument's sound about 12 times a second. A new event is written only when the modes stop doing what the last event said. Singing or tickling is therefore kept as what the ions did, not as a voice.
 - The small traps level their own loudness on the page. The recording keeps the true rise and fall instead.
+- In the drumhead, a hit on a note that is still ringing adds energies, not waves. Its ions stay where they sat when recording began, even if the blocks are moved closer. It is shown at a slant, because its ions move out of the plane.
 - MOTION is enlarged to be seen, and slowed 300 times from the sounding pitch.
 - Below 20 Hz a mode is kept as movement only.
 - The timeline's file holds its ion traps and chords as pure tones. Instrument timbres, audio clips, body movement and poses are in the full mix and video, not in this file.

@@ -3,7 +3,7 @@ import { parseScore, MotionPlayer, scoreLength } from '../../shared/js/ioncloud-
 
 export const MAX_BYTES = 8e6;
 const SWING = 0.14;        // the largest drawn movement in any recording, as a share of the plate radius
-const TOOLS = { 'ion-cloud': 'Ion Cloud', 'ion-chain': 'Ion Chain', 'ion-trap': 'Ion Trap', 'paul-trap': 'Paul Trap', sway: 'Sway and Breathing', timeline: 'Timeline' };
+const TOOLS = { 'ion-cloud': 'Ion Cloud', 'ion-chain': 'Ion Chain', 'ion-trap': 'Ion Trap', 'paul-trap': 'Paul Trap', sway: 'Sway and Breathing', 'ion-drumhead': 'Ion drumhead', timeline: 'Timeline' };
 const sounding = e => e.modes.some(m => m.gL || m.gR);
 
 /** Text to a score, or an Error whose message can be shown to a student. */

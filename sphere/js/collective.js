@@ -11,7 +11,7 @@ import { layouts, motions, paths } from './layout.js';
 const RADIUS = 2.4, PLATE = 0.62, TRAIL = 3, EDGE = 0.85;    // EDGE: how near the plates the listener may go, as a share of RADIUS
 // listener to plate; largest plate radius; seconds for a line to fade
 const RELAY = location.pathname === '/sphere';               // served by relay/sphere-relay.mjs on a laptop
-const EXAMPLES = ['ion-cloud-sphere', 'ion-chain', 'ion-trap', 'paul-trap', 'sway-and-breathing', 'joints-ions', 'ion-cloud'];
+const EXAMPLES = ['ion-cloud-sphere', 'ion-chain', 'ion-trap', 'paul-trap', 'sway-and-breathing', 'ion-drumhead', 'joints-ions', 'ion-cloud'];
 const $ = id => document.getElementById(id), rad = d => d * Math.PI / 180;
 const note = m => { $('note').textContent = m; };
 const direction = (b, h) => new THREE.Vector3(Math.sin(rad(b)) * Math.cos(rad(h)), Math.sin(rad(h)), -Math.cos(rad(b)) * Math.cos(rad(h)));
