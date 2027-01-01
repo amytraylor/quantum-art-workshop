@@ -25,7 +25,7 @@ The repository is also the website: GitHub Pages serves `main` as it is, at http
 | `tools/paul-trap` | One ion, whose path is the waveform |
 | `tools/sway-and-breathing` | The modes of a small trap |
 | `tools/ion-cloud` | Crystals of 30 to 1000 ions: tap, drag and draw. Also holds the ChucK player and the Python that computes the crystals |
-| `tools/ion-drumhead` | 64 ions as an 8 by 8 drum, for the screen or a Launchpad X. **In development:** not tried on a real Launchpad yet |
+| `tools/ion-drumhead` | 64 ions as an 8 by 8 drum, for the screen, a Launchpad X, or a sound from a microphone, contact mic or file. **In development:** not tried on a real Launchpad or contact mic yet |
 | `tools/timeline` | Traps, chords, audio and movement on tracks |
 | `sphere/collective.html` | The collective sphere: one numbered plate for each student's recording, with a listener who can walk among them. `js/layout.js` holds the ways plates sit and move, which are still undecided |
 | `sphere/index.html` | One recording on one plate, for listening alone |
@@ -72,7 +72,7 @@ To put only the sphere on a workshop laptop, run `npm run bundle` and copy the `
 ## Not checked yet
 
 - The sphere has been heard once and sounded good. Many plates on the real laptop and speakers have not been tried.
-- The drumhead has only been tried with a simulated Launchpad X.
+- The drumhead has only been tried with a simulated Launchpad X and simulated sounds.
 - Handing in from a real phone has not been tried. Rehearse it on the room's Wi-Fi.
 - **Open on a phone**, on the one-recording page, has not been tried on a real phone. It relies on the page's claude.ai version, so the button is hidden on the website.
 

@@ -56,6 +56,7 @@ A knob starts at the header's value. Turning it changes every event by the same 
 - In the small traps, how strong each mode is comes from measuring the instrument's sound about 12 times a second. A new event is written only when the modes stop doing what the last event said. Singing or tickling is therefore kept as what the ions did, not as a voice.
 - The small traps level their own loudness on the page. The recording keeps the true rise and fall instead.
 - In the drumhead, a hit on a note that is still ringing adds energies, not waves. Its ions stay where they sat when recording began, even if the blocks are moved closer. It is shown at a slant, because its ions move out of the plane.
+- When a sound plays the drumhead, its wave is the force on the ions. A seventeenth voice holds what the 64 modes did, as `sound` events measured on the page. The incoming sound itself is not in the file, and only the 32 modes it moved most, in order of appearance, are kept.
 - MOTION is enlarged to be seen, and slowed 300 times from the sounding pitch.
 - Below 20 Hz a mode is kept as movement only.
 - The timeline's file holds its ion traps and chords as pure tones. Instrument timbres, audio clips, body movement and poses are in the full mix and video, not in this file.
