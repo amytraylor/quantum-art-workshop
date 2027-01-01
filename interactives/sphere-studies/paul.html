@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paul trap motion</title>
+<meta name="claude:search" content="A live 3D sphere whose class plates move like trapped ions in a Paul trap. Each plate's center follows the Mathieu equation around a moving well, with slow secular swings and a fast micromotion shimmer. Sliders set the trap parameters q and a, a stability chart shows which settings hold, and past the edge plates are lost and reloaded. Ion trap physics sketch in p5.js.">
+<style>
+/* VOICE: a studio sketchbook page for a generative artwork, calm and exact
+   IDEA: a planetarium globe on its stand, seen at night, run like a lab instrument
+   PICTURE: the live sphere itself, then the stability chart as its control panel
+   COLOUR and TYPE: near-black ground, barium-ion teal accent, plate hues; system sans
+   LAYOUT: small nav and title, the sphere, then sliders beside the stability chart */
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#121a23;--ink:#e8eef2;--dim:#9aa8b4;--line:#243241;--acc:#3fd0bd;--warn:#ff7a6b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:.2em 0 .25em;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:18px max(5vw,16px) 6px;max-width:1240px;margin:0 auto}
+.nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
+.nav a{text-decoration:none;color:var(--dim);padding:6px 0}
+.nav a[aria-current]{color:var(--ink);border-bottom:2px solid var(--acc)}
+.lede{color:var(--dim);max-width:64ch;margin:0}
+</style>
+<header class="top">
+  <nav class="nav"><a href="index.html">All examples</a><a href="plates.html">Plates</a><a href="sections.html">Sections</a><a href="paul.html" aria-current="page">Paul motion</a><a href="sound.html">Sound</a></nav>
+  <h1>Paul motion</h1>
+  <p class="lede">Each plate's center moves like a trapped ion around a well (teal ring): a slow secular swing plus a fast shimmer at the drive frequency. The wells follow the score.</p>
+</header>
+
+<style>
+.stage{position:relative;height:min(60vh,700px);min-height:330px;touch-action:none;cursor:grab}
+.stage canvas{display:block}
+.hint{position:absolute;left:max(5vw,16px);bottom:10px;margin:0;font-size:13px;color:var(--dim);pointer-events:none}
+.status{position:absolute;right:max(5vw,16px);bottom:10px;margin:0;font-size:13px;color:var(--dim);pointer-events:none;font-variant-numeric:tabular-nums}
+.status b{color:var(--warn);font-weight:600}
+</style>
+<div class="stage" id="stage"><p class="hint">Drag to turn</p><p class="status" id="status"></p></div>
+
+<style>
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px;padding:16px max(5vw,16px) 40px;max-width:1240px;margin:0 auto;border-top:1px solid var(--line)}
+.panel h2{font-size:17px;margin:0 0 6px;color:var(--dim);font-weight:500}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;align-items:center;gap:10px;min-height:44px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.fig{position:relative;height:230px;background:var(--panel);border-radius:10px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.readout{margin:.6em 0 0;font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums}
+.readout strong{color:var(--ink)}
+.note{color:var(--dim);font-size:13px;margin:.8em 0 0}
+</style>
+<section class="panel">
+  <div>
+    <h2>Trap</h2>
+    <label class="row" for="q">RF depth q <input type="range" id="q" min="0.05" max="1.1" step="0.01" value="0.40"><output id="qOut">0.40</output></label>
+    <label class="row" for="a">DC tilt a <input type="range" id="a" min="-0.12" max="0.12" step="0.005" value="0.000"><output id="aOut">0.000</output></label>
+    <label class="chk"><input type="checkbox" id="cool" checked> Laser cooling (damps the motion)</label>
+    <label class="row" for="score" style="grid-template-columns:5.5em minmax(0,1fr)">Score <select id="score"><option value="drift">Wells drift on great circles</option><option value="ring">Wells ride a ring that turns both ways</option></select></label>
+  </div>
+  <div>
+    <h2>Stability chart</h2>
+    <div class="fig"><canvas id="chart" aria-label="Mathieu stability chart with the plates marked"></canvas></div>
+    <p class="readout" id="readout"></p>
+    <p class="note">Teal: both axes stable, so the plate stays trapped. Dots are plates, one per axis. Past q ≈ 0.91 (with a = 0) the motion grows until the plate is lost and reloaded.</p>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.min.js"></script>
+<script>
+{
+// ---------- Data: one entry per class (sample values) ----------
+const CLASSES = [
+  { name: 'Creative coding I',  n: 14 }, { name: 'Sound and image', n: 9 },
+  { name: 'Photo as data',      n: 12 }, { name: 'Generative drawing', n: 6 },
+  { name: 'Physical computing', n: 11 }, { name: 'Art and research', n: 8 },
+  { name: 'Motion studies',     n: 15 }, { name: 'Making maps', n: 10 },
+];
+const MAXP = 16, K = 1.0;
+const OMEGA = 2*Math.PI*3;        // drive frequency on screen: 3 shimmers a second
+const SUB = 16;                   // integration steps per frame
+const LOSS = 0.6;                 // a plate this far (radians) from its well is lost
+
+// ---------- Vector helpers ----------
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const mul = (a, k) => [a[0]*k, a[1]*k, a[2]*k];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+const flat = (v, c) => sub(v, mul(c, dot(v, c)));
+const fract = x => x - Math.floor(x);
+const randn = () => Math.sqrt(-2*Math.log(Math.random() || 1e-9)) * Math.cos(2*Math.PI*Math.random());
+const rotateAbout = (v, ax, ang) => {           // Rodrigues rotation
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return add(add(mul(v, c), mul(cross(ax, v), s)), mul(ax, dot(ax, v)*(1 - c)));
+};
+
+// ---------- The Mathieu equation ----------
+// u'' + (a - 2q cos 2τ) u = 0 with τ = Ωt/2. Integrating two solutions over one
+// period gives the trace of the monodromy matrix: |trace| < 2 means stable, and
+// cos(βπ) = trace/2 gives β, so the secular frequency is ω = βΩ/2.
+function mathieuTrace(a, q, steps = 120) {
+  const h = Math.PI/steps;
+  const f = (t, y) => [y[1], -(a - 2*q*Math.cos(2*t))*y[0]];
+  const run = y => { let t = 0;
+    for (let i = 0; i < steps; i++) {
+      const k1 = f(t, y), k2 = f(t + h/2, [y[0] + h/2*k1[0], y[1] + h/2*k1[1]]);
+      const k3 = f(t + h/2, [y[0] + h/2*k2[0], y[1] + h/2*k2[1]]), k4 = f(t + h, [y[0] + h*k3[0], y[1] + h*k3[1]]);
+      y = [y[0] + h/6*(k1[0] + 2*k2[0] + 2*k3[0] + k4[0]), y[1] + h/6*(k1[1] + 2*k2[1] + 2*k3[1] + k4[1])]; t += h;
+    }
+    return y; };
+  return run([1, 0])[0] + run([0, 1])[1];
+}
+const betaOf = (a, q) => { const tr = mathieuTrace(a, q); return Math.abs(tr) < 2 ? Math.acos(tr/2)/Math.PI : NaN; };
+
+// ---------- Area samples ----------
+const M = 2000, GA = Math.PI * (3 - Math.sqrt(5));
+const SX = new Float32Array(M), SY = new Float32Array(M), SZ = new Float32Array(M);
+for (let i = 0; i < M; i++) { const y = 1 - 2*(i + 0.5)/M, r = Math.sqrt(1 - y*y), th = GA*i; SX[i] = r*Math.cos(th); SY[i] = y; SZ[i] = r*Math.sin(th); }
+
+// ---------- Plates, each with a well and an ion-like center ----------
+const TOTAL = CLASSES.reduce((a, c) => a + c.n, 0);
+const plates = CLASSES.slice(0, MAXP).map((c, i, all) => {
+  const y = 1 - 2*(i + 0.5)/all.length, r = Math.sqrt(1 - y*y), th = GA*i;
+  const W = [r*Math.cos(th), y, r*Math.sin(th)];
+  const e1 = unit(flat(Math.abs(W[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], W));
+  const axis = unit([Math.sin(i*2.1), Math.cos(i*1.3), Math.sin(i*0.7 + 1)]);
+  return { name: c.name, target: c.n/TOTAL, W, e1, axis, speed: 0.03 + 0.05*fract(i*0.618034),
+           u: [randn()*0.04, randn()*0.04], v: [0, 0], qk: 0.94 + 0.12*fract(i*0.618034 + 0.3),
+           c: W, w: 0, frac: 0, hue: (i*0.618034 + 0.08) % 1, flash: 0 };
+});
+const counts = new Float64Array(plates.length);
+function adaptAreas() {
+  counts.fill(0);
+  for (let s = 0; s < M; s++) {
+    let best = -1e9, bi = 0;
+    for (let i = 0; i < plates.length; i++) { const p = plates[i], v = SX[s]*p.c[0] + SY[s]*p.c[1] + SZ[s]*p.c[2] + p.w; if (v > best) { best = v; bi = i; } }
+    counts[bi]++;
+  }
+  let mean = 0;
+  for (let i = 0; i < plates.length; i++) { const p = plates[i]; p.frac = counts[i]/M; p.w += K*(p.target - p.frac); mean += p.w; }
+  mean /= plates.length; for (const p of plates) p.w -= mean;
+}
+
+// ---------- Controls ----------
+const ctl = { q: 0.40, a: 0, cool: true, score: 'drift' };
+const qEl = document.getElementById('q'), aEl = document.getElementById('a');
+const coolEl = document.getElementById('cool'), scoreEl = document.getElementById('score');
+qEl.addEventListener('input', () => { ctl.q = +qEl.value; document.getElementById('qOut').textContent = ctl.q.toFixed(2); markChart(); });
+aEl.addEventListener('input', () => { ctl.a = +aEl.value; document.getElementById('aOut').textContent = ctl.a.toFixed(3); markChart(); });
+coolEl.addEventListener('change', () => { ctl.cool = coolEl.checked; });
+scoreEl.addEventListener('change', () => { ctl.score = scoreEl.value; });
+let losses = 0;
+
+// ---------- The score: where the wells go ----------
+let ringPhase = 0;
+const RA = unit([1, 0.25, 0]), RB = unit(cross([0.2, 1, 0.1], RA)); // a tilted ring
+function moveWells(dt, t) {
+  if (ctl.score === 'ring') {
+    ringPhase += dt * 0.35 * Math.sin(t*0.12);                         // turns one way, then the other
+    plates.forEach((p, i) => {
+      const th = 2*Math.PI*i/plates.length + ringPhase;
+      p.W = add(mul(RA, Math.cos(th)), mul(RB, Math.sin(th)));
+      p.e1 = unit(add(mul(RA, -Math.sin(th)), mul(RB, Math.cos(th))));
+    });
+  } else {
+    for (const p of plates) { p.W = unit(rotateAbout(p.W, p.axis, p.speed*dt)); p.e1 = unit(flat(rotateAbout(p.e1, p.axis, p.speed*dt), p.W)); }
+  }
+}
+
+// ---------- Mathieu motion of each plate center around its well ----------
+let simT = 0;
+function moveIons(dt) {
+  const h = dt/SUB, gamma = ctl.cool ? 0.6 : 0, w2 = OMEGA*OMEGA/4;
+  for (const p of plates) {
+    const q = ctl.q * p.qk, aa = [ctl.a, -ctl.a];                // the two axes see +a and -a
+    for (let k = 0; k < 2; k++) {
+      let u = p.u[k], v = p.v[k], t = simT;
+      const acc = (uu, vv, tt) => -w2*(aa[k] - 2*q*Math.cos(OMEGA*tt))*uu - gamma*vv;
+      for (let s = 0; s < SUB; s++) {
+        const a1 = acc(u, v, t), a2 = acc(u + h/2*v, v + h/2*a1, t + h/2);
+        const a3 = acc(u + h/2*(v + h/2*a1), v + h/2*a2, t + h/2), a4 = acc(u + h*(v + h/2*a2), v + h*a3, t + h);
+        u += h*(v + h/6*(a1 + a2 + a3)); v += h/6*(a1 + 2*a2 + 2*a3 + a4); t += h;
+      }
+      v += randn() * 0.2 * Math.sqrt(dt);                           // background heating kicks
+      p.u[k] = u; p.v[k] = v;
+    }
+    const r = Math.hypot(p.u[0], p.u[1]);
+    if (r > LOSS || !isFinite(r)) { p.u = [randn()*0.03, randn()*0.03]; p.v = [0, 0]; p.flash = 1; losses++; }
+    p.flash = Math.max(0, p.flash - dt*1.5);
+    const e2 = cross(p.W, p.e1), rr = Math.hypot(p.u[0], p.u[1]);
+    const dir = rr > 1e-9 ? mul(add(mul(p.e1, p.u[0]), mul(e2, p.u[1])), 1/rr) : p.e1;
+    p.c = unit(add(mul(p.W, Math.cos(rr)), mul(dir, Math.sin(rr))));
+  }
+  simT += dt;
+}
+
+// ---------- Stability chart ----------
+const chart = document.getElementById('chart');
+const QMAX = 1.1, AMIN = -0.3, AMAX = 0.3;
+let region = null;           // cached image of the stable region
+function buildRegion(W, H) {
+  const off = document.createElement('canvas'); off.width = W; off.height = H;
+  const g = off.getContext('2d'), img = g.createImageData(W, H), cols = Math.ceil(W/3), rows = Math.ceil(H/3);
+  const st = [];
+  for (let j = 0; j < rows; j++) { st.push([]); for (let i = 0; i < cols; i++) {
+    const q = (i + 0.5)/cols*QMAX, a = AMAX - (j + 0.5)/rows*(AMAX - AMIN);
+    st[j].push((Math.abs(mathieuTrace(a, q, 60)) < 2 ? 1 : 0) + (Math.abs(mathieuTrace(-a, q, 60)) < 2 ? 2 : 0)); } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const s = st[Math.min(rows - 1, Math.floor(y/3))][Math.min(cols - 1, Math.floor(x/3))], o = (y*W + x)*4;
+    const c = s === 3 ? [63, 208, 189, 120] : s ? [154, 168, 180, 34] : [0, 0, 0, 0];
+    img.data[o] = c[0]; img.data[o+1] = c[1]; img.data[o+2] = c[2]; img.data[o+3] = c[3];
+  }
+  g.putImageData(img, 0, 0);
+  return off;
+}
+function markChart() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(chart.clientWidth*dpr), H = Math.round(chart.clientHeight*dpr);
+  if (!W || !H) return;
+  if (chart.width !== W || chart.height !== H || !region) { chart.width = W; chart.height = H; region = buildRegion(W, H); }
+  const g = chart.getContext('2d');
+  g.clearRect(0, 0, W, H); g.drawImage(region, 0, 0);
+  const X = q => q/QMAX*W, Y = a => (AMAX - a)/(AMAX - AMIN)*H;
+  g.strokeStyle = 'rgba(232,238,242,.25)'; g.lineWidth = dpr;
+  g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(W, Y(0)); g.stroke();
+  g.fillStyle = '#9aa8b4'; g.font = `${12*dpr}px system-ui, sans-serif`;
+  g.fillText('q →', W - 34*dpr, Y(0) - 6*dpr); g.fillText('a', 6*dpr, 14*dpr);
+  g.fillText('0.91', X(0.908) - 12*dpr, H - 6*dpr);
+  g.beginPath(); g.setLineDash([3*dpr, 4*dpr]); g.moveTo(X(0.908), 0); g.lineTo(X(0.908), H - 20*dpr); g.stroke(); g.setLineDash([]);
+  for (const p of plates) {
+    const q = ctl.q*p.qk;
+    g.fillStyle = `hsl(${Math.round(p.hue*360)} 60% 70%)`;
+    g.beginPath(); g.arc(X(q), Y(ctl.a), 4*dpr, 0, 7); g.fill();
+    g.strokeStyle = g.fillStyle; g.beginPath(); g.arc(X(q), Y(-ctl.a), 4*dpr, 0, 7); g.stroke();
+  }
+  const b = betaOf(ctl.a, ctl.q), b2 = betaOf(-ctl.a, ctl.q), ro = document.getElementById('readout');
+  ro.innerHTML = isNaN(b) || isNaN(b2)
+    ? '<strong>Unstable</strong> on at least one axis: plates will be lost.'
+    : `Secular frequency ≈ <strong>${(b/2).toFixed(3)} Ω</strong> and <strong>${(b2/2).toFixed(3)} Ω</strong>, one per axis.`;
+}
+const chartObs = new ResizeObserver(() => { region = null; markChart(); });
+chartObs.observe(chart);
+
+// ---------- Turning the sphere ----------
+let R = [1,0,0, 0,1,0, 0,0,1];
+const mat = (A, B) => { const C = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C[r*3+c] = A[r*3]*B[c] + A[r*3+1]*B[3+c] + A[r*3+2]*B[6+c]; return C; };
+const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c,0,s, 0,1,0, -s,0,c]; };
+const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1,0,0, 0,c,-s, 0,s,c]; };
+function orthonormalize() { const x = unit([R[0], R[3], R[6]]), y0 = [R[1], R[4], R[7]], y = unit(sub(y0, mul(x, dot(x, y0)))), z = cross(x, y); R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; }
+const rotForGL = () => [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
+let dragging = false, lastX = 0, lastY = 0, velX = 0, velY = 0, radius = 200;
+function attachPointer(el) {
+  el.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; velX = velY = 0; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - lastX, dy = e.clientY - lastY, k = 1/radius; R = mat(rotY(dx*k), mat(rotX(-dy*k), R)); velX = dx*k*60; velY = dy*k*60; lastX = e.clientX; lastY = e.clientY; });
+  const up = () => { dragging = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+function stepRotation(dt) { if (dragging) return; velX *= Math.exp(-2.5*dt); velY *= Math.exp(-2.5*dt); R = mat(rotY((velX + 0.05)*dt), mat(rotX(-velY*dt), R)); orthonormalize(); }
+
+// ---------- Shaders ----------
+const VERT = `
+precision highp float;
+attribute vec3 aPosition;
+uniform mat4 uModelViewMatrix;
+uniform mat4 uProjectionMatrix;
+uniform mat3 uRot;
+varying vec3 vObj;
+varying vec3 vView;
+void main() { vObj = aPosition; vec3 p = uRot * aPosition; vView = p; gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(p, 1.0); }`;
+const FRAG = `
+precision highp float;
+#define MAXP 16
+uniform vec4 uPlate[MAXP];   // xyz = plate center (the "ion"), w = weight
+uniform vec4 uWell[MAXP];    // xyz = well center, w = loss flash
+uniform vec4 uInfo[MAXP];    // x = hue
+uniform int uCount;
+varying vec3 vObj;
+varying vec3 vView;
+vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h*6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
+void main() {
+  vec3 p = normalize(vObj);
+  float b1 = -1e9, b2 = -1e9, flash = 0.0, mark = 0.0, ring = 0.0;
+  vec3 c1 = vec3(0.0), c2 = vec3(0.0);
+  vec4 info = vec4(0.0);
+  for (int i = 0; i < MAXP; i++) {
+    if (i >= uCount) break;
+    float s = dot(p, uPlate[i].xyz) + uPlate[i].w;
+    if (s > b1) { b2 = b1; c2 = c1; b1 = s; c1 = uPlate[i].xyz; info = uInfo[i]; flash = uWell[i].w; }
+    else if (s > b2) { b2 = s; c2 = uPlate[i].xyz; }
+    float dw = acos(clamp(dot(p, uWell[i].xyz), -1.0, 1.0));
+    ring = max(ring, 1.0 - smoothstep(0.003, 0.006, abs(dw - 0.03)));
+    float di = acos(clamp(dot(p, uPlate[i].xyz), -1.0, 1.0));
+    mark = max(mark, 1.0 - smoothstep(0.010, 0.015, di));
+  }
+  vec3 g = (c1 - c2) - p * dot(p, c1 - c2);
+  float d = (b1 - b2) / max(length(g), 1e-4);
+  vec3 col = hsv(info.x, 0.52, 0.86);
+  col *= 0.86 + 0.14 * smoothstep(0.0, 0.25, d);
+  col = mix(col, vec3(1.0, 0.48, 0.42), flash * 0.7);
+  col = mix(col, vec3(0.03, 0.05, 0.07), 1.0 - smoothstep(0.004, 0.010, d));
+  col = mix(col, vec3(0.25, 0.82, 0.74), ring);
+  col = mix(col, vec3(1.0), mark);
+  vec3 n = normalize(vView);
+  col *= 0.40 + 0.70 * max(dot(n, normalize(vec3(-0.45, -0.55, 0.70))), 0.0);
+  col += vec3(0.25, 0.82, 0.74) * pow(1.0 - max(n.z, 0.0), 3.0) * 0.30;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// ---------- p5 sketch ----------
+const stage = document.getElementById('stage'), statusEl = document.getElementById('status');
+let frames = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+new p5(s => {
+  let sh, t = 0;
+  s.setup = () => {
+    s.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+    const cnv = s.createCanvas(stage.clientWidth, stage.clientHeight, s.WEBGL);
+    radius = Math.min(s.width, s.height) * 0.42;
+    sh = s.createShader(VERT, FRAG); s.noStroke(); attachPointer(cnv.elt);
+    for (let k = 0; k < 30; k++) adaptAreas();
+    if (!running) statusEl.textContent = 'Paused for reduced motion: tap the sphere to run';
+    cnv.elt.addEventListener('pointerdown', () => { running = true; });
+  };
+  s.windowResized = () => { s.resizeCanvas(stage.clientWidth, stage.clientHeight); radius = Math.min(s.width, s.height) * 0.42; };
+  s.draw = () => {
+    const dt = Math.min(0.04, s.deltaTime/1000 || 0.016);
+    if (running) { t += dt; moveWells(dt, t); moveIons(dt); stepRotation(dt); }
+    adaptAreas();
+    s.background(11, 15, 20);
+    s.shader(sh);
+    const pd = [], wd = [], inf = [];
+    for (const p of plates) { pd.push(p.c[0], p.c[1], p.c[2], p.w); wd.push(p.W[0], p.W[1], p.W[2], p.flash); inf.push(p.hue, 0, 0, 0); }
+    sh.setUniform('uPlate', pd); sh.setUniform('uWell', wd); sh.setUniform('uInfo', inf);
+    sh.setUniform('uCount', plates.length); sh.setUniform('uRot', rotForGL());
+    s.sphere(radius, 72, 54);
+    if (++frames % 10 === 0 && running) statusEl.innerHTML = losses ? `Lost and reloaded: <b>${losses}</b>` : 'All plates trapped';
+  };
+}, stage);
+
+window.__sphere = { stats: () => ({ frames, losses, plates: plates.length, beta: betaOf(0, 0.4),
+  maxAreaError: Math.max(...plates.map(p => Math.abs(p.frac - p.target))),
+  maxOffset: Math.max(...plates.map(p => Math.hypot(p.u[0], p.u[1]))) }) };
+}
+</script>
+</body>
+</html>

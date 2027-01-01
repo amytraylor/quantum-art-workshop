@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sphere plates</title>
+<meta name="claude:search" content="A live 3D sphere divided into colored plates, one per class, whose areas match each class's share of the students. The plates drift slowly while keeping their areas, and you can drag to turn the globe. A table compares each plate's target and measured share. Weighted spherical Voronoi, power diagram, p5.js shader sketch.">
+<style>
+/* VOICE: a studio sketchbook page for a generative artwork, calm and exact
+   IDEA: a planetarium globe on its stand, seen at night
+   PICTURE: the live sphere itself, filling the first screen
+   COLOUR and TYPE: near-black ground, barium-ion teal accent, plate hues; system sans
+   LAYOUT: small nav and title, the sphere, then controls and the class table */
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#121a23;--ink:#e8eef2;--dim:#9aa8b4;--line:#243241;--acc:#3fd0bd}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:.2em 0 .25em;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:18px max(5vw,16px) 6px;max-width:1240px;margin:0 auto}
+.nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
+.nav a{text-decoration:none;color:var(--dim);padding:6px 0}
+.nav a[aria-current]{color:var(--ink);border-bottom:2px solid var(--acc)}
+.lede{color:var(--dim);max-width:62ch;margin:0}
+</style>
+<header class="top">
+  <nav class="nav"><a href="index.html">All examples</a><a href="plates.html" aria-current="page">Plates</a><a href="sections.html">Sections</a><a href="paul.html">Paul motion</a><a href="sound.html">Sound</a></nav>
+  <h1>Plates</h1>
+  <p class="lede">Each plate is one class. Its share of the sphere matches its share of the students, and the plates wander while keeping those areas.</p>
+</header>
+
+<style>
+.stage{position:relative;height:min(68vh,740px);min-height:340px;touch-action:none;cursor:grab}
+.stage canvas{display:block}
+.hint{position:absolute;left:max(5vw,16px);bottom:10px;margin:0;font-size:13px;color:var(--dim);pointer-events:none}
+</style>
+<div class="stage" id="stage"><p class="hint">Drag to turn the sphere</p></div>
+
+<style>
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:14px max(5vw,16px);max-width:1240px;margin:0 auto;border-top:1px solid var(--line)}
+.controls label{display:flex;align-items:center;gap:10px;font-size:15px}
+input[type=range]{width:min(220px,48vw);accent-color:var(--acc);height:44px}
+button{font:inherit;font-size:15px;color:var(--bg);background:var(--acc);border:0;border-radius:8px;padding:0 18px;min-height:44px;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+output{font-variant-numeric:tabular-nums;color:var(--dim);min-width:3ch}
+</style>
+<section class="controls" aria-label="Controls">
+  <button type="button" id="pause">Pause</button>
+  <label for="speed">Drift speed <input type="range" id="speed" min="0" max="3" step="0.1" value="1"><output id="speedOut">1.0×</output></label>
+</section>
+
+<style>
+.band{padding:8px max(5vw,16px) 40px;max-width:1240px;margin:0 auto}
+table{border-collapse:collapse;width:100%;max-width:640px;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--dim);font-weight:500}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.note{color:var(--dim);font-size:13px;margin:.8em 0 0}
+</style>
+<section class="band">
+  <table>
+    <thead><tr><th>Class</th><th class="num">Students</th><th class="num">Target</th><th class="num">Measured</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="note">Sample classes and student counts. Swap in your own in the CLASSES list at the top of the script.</p>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.min.js"></script>
+<script>
+{
+// ---------- Data: one entry per class (sample values) ----------
+const CLASSES = [
+  { name: 'Creative coding I',  n: 14 },
+  { name: 'Sound and image',    n: 9 },
+  { name: 'Photo as data',      n: 12 },
+  { name: 'Generative drawing', n: 6 },
+  { name: 'Physical computing', n: 11 },
+  { name: 'Art and research',   n: 8 },
+  { name: 'Motion studies',     n: 15 },
+  { name: 'Making maps',        n: 10 },
+];
+const MAXP = 16;            // must match MAXP in the shader
+const K = 1.0;              // how fast plate weights correct their areas
+
+// ---------- Small vector helpers (arrays [x, y, z]) ----------
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const mul = (a, k) => [a[0]*k, a[1]*k, a[2]*k];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+const flat = (v, c) => sub(v, mul(c, dot(v, c)));        // remove the part of v along c
+const capRadius = f => Math.acos(1 - 2*f);               // angle of a cap covering fraction f
+
+// ---------- Evenly spread sample points, used to measure areas ----------
+const M = 2500, GA = Math.PI * (3 - Math.sqrt(5));
+const SX = new Float32Array(M), SY = new Float32Array(M), SZ = new Float32Array(M);
+for (let i = 0; i < M; i++) {
+  const y = 1 - 2*(i + 0.5)/M, r = Math.sqrt(1 - y*y), th = GA*i;
+  SX[i] = r*Math.cos(th); SY[i] = y; SZ[i] = r*Math.sin(th);
+}
+
+// ---------- Plates ----------
+const TOTAL = CLASSES.reduce((a, c) => a + c.n, 0);
+const plates = CLASSES.slice(0, MAXP).map((c, i, all) => {
+  const y = 1 - 2*(i + 0.5)/all.length, r = Math.sqrt(1 - y*y), th = GA*i;
+  const pos = [r*Math.cos(th), y, r*Math.sin(th)];
+  const up = Math.abs(pos[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  return { name: c.name, n: c.n, target: c.n/TOTAL, c: pos, v: [0, 0, 0], w: 0,
+           t1: unit(flat(up, pos)), hue: (i*0.618034 + 0.08) % 1, frac: 0, r: capRadius(c.n/TOTAL) };
+});
+const counts = new Float64Array(plates.length);
+
+// A point belongs to the plate with the largest dot(point, center) + weight.
+// Measuring areas and nudging weights keeps each plate at its target share.
+function adaptAreas() {
+  counts.fill(0);
+  for (let s = 0; s < M; s++) {
+    let best = -1e9, bi = 0;
+    for (let i = 0; i < plates.length; i++) {
+      const p = plates[i], v = SX[s]*p.c[0] + SY[s]*p.c[1] + SZ[s]*p.c[2] + p.w;
+      if (v > best) { best = v; bi = i; }
+    }
+    counts[bi]++;
+  }
+  let mean = 0;
+  for (let i = 0; i < plates.length; i++) {
+    const p = plates[i];
+    p.frac = counts[i]/M;
+    p.w += K*(p.target - p.frac);
+    mean += p.w;
+  }
+  mean /= plates.length;
+  for (const p of plates) p.w -= mean;
+}
+
+// Plates wander on smooth noise and push apart when they crowd each other.
+function drift(dt, t, noise) {
+  for (let i = 0; i < plates.length; i++) {
+    const p = plates[i], t2 = cross(p.c, p.t1);
+    const a = noise(i*7.3, t*0.07) * Math.PI * 4;
+    let f = add(mul(p.t1, Math.cos(a)*0.06), mul(t2, Math.sin(a)*0.06));
+    for (let j = 0; j < plates.length; j++) {
+      if (i === j) continue;
+      const q = plates[j];
+      const ang = Math.acos(Math.min(1, Math.max(-1, dot(p.c, q.c))));
+      const want = 0.85*(p.r + q.r);
+      if (ang < want) f = add(f, mul(unit(flat(sub(p.c, q.c), p.c)), (want - ang)*0.8));
+    }
+    p.v = flat(add(mul(p.v, Math.exp(-1.5*dt)), mul(f, dt)), p.c);
+    const sp = Math.hypot(p.v[0], p.v[1], p.v[2]);
+    if (sp > 0.25) p.v = mul(p.v, 0.25/sp);
+  }
+  for (const p of plates) {
+    p.c = unit(add(p.c, mul(p.v, dt)));
+    p.t1 = unit(flat(p.t1, p.c));            // carry each plate's own "north" along with it
+  }
+}
+
+// ---------- Turning the sphere: a 3x3 rotation, row-major ----------
+let R = [1,0,0, 0,1,0, 0,0,1];
+const mat = (A, B) => { const C = new Array(9);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+    C[r*3+c] = A[r*3]*B[c] + A[r*3+1]*B[3+c] + A[r*3+2]*B[6+c];
+  return C; };
+const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c,0,s, 0,1,0, -s,0,c]; };
+const rotX = a => { const c = Math.cos(a), s = Math.sin(a); return [1,0,0, 0,c,-s, 0,s,c]; };
+function orthonormalize() {
+  const x = unit([R[0], R[3], R[6]]), y0 = [R[1], R[4], R[7]];
+  const y = unit(sub(y0, mul(x, dot(x, y0)))), z = cross(x, y);
+  R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+}
+const rotForGL = () => [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]]; // column-major
+
+let dragging = false, lastX = 0, lastY = 0, velX = 0, velY = 0, radius = 200;
+function attachPointer(el) {
+  el.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; velX = velY = 0; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY, k = 1/radius;
+    R = mat(rotY(dx*k), mat(rotX(-dy*k), R));
+    velX = dx*k*60; velY = dy*k*60; lastX = e.clientX; lastY = e.clientY;
+  });
+  const up = () => { dragging = false; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+function stepRotation(dt) {
+  if (dragging) return;
+  velX *= Math.exp(-2.5*dt); velY *= Math.exp(-2.5*dt);
+  R = mat(rotY((velX + 0.08)*dt), mat(rotX(-velY*dt), R));   // slow idle turn plus leftover spin
+  orthonormalize();
+}
+
+// ---------- Shaders ----------
+const VERT = `
+precision highp float;
+attribute vec3 aPosition;
+uniform mat4 uModelViewMatrix;
+uniform mat4 uProjectionMatrix;
+uniform mat3 uRot;
+varying vec3 vObj;
+varying vec3 vView;
+void main() {
+  vObj = aPosition;                 // position on the sphere before turning: plates live here
+  vec3 p = uRot * aPosition;
+  vView = p;                        // after turning: used for light
+  gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(p, 1.0);
+}`;
+const FRAG = `
+precision highp float;
+#define MAXP 16
+uniform vec4 uPlate[MAXP];   // xyz = plate center, w = weight
+uniform vec4 uInfo[MAXP];    // x = hue
+uniform int uCount;
+varying vec3 vObj;
+varying vec3 vView;
+vec3 hsv(float h, float s, float v) {
+  vec3 k = clamp(abs(mod(h*6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+  return v * mix(vec3(1.0), k, s);
+}
+void main() {
+  vec3 p = normalize(vObj);
+  float b1 = -1e9, b2 = -1e9;
+  vec3 c1 = vec3(0.0), c2 = vec3(0.0);
+  vec4 info = vec4(0.0);
+  for (int i = 0; i < MAXP; i++) {
+    if (i >= uCount) break;
+    float s = dot(p, uPlate[i].xyz) + uPlate[i].w;
+    if (s > b1) { b2 = b1; c2 = c1; b1 = s; c1 = uPlate[i].xyz; info = uInfo[i]; }
+    else if (s > b2) { b2 = s; c2 = uPlate[i].xyz; }
+  }
+  vec3 g = (c1 - c2) - p * dot(p, c1 - c2);
+  float d = (b1 - b2) / max(length(g), 1e-4);      // angle to the nearest plate border
+  vec3 col = hsv(info.x, 0.52, 0.86);
+  col *= 0.86 + 0.14 * smoothstep(0.0, 0.25, d);
+  col = mix(col, vec3(0.03, 0.05, 0.07), 1.0 - smoothstep(0.004, 0.010, d));
+  vec3 n = normalize(vView);
+  col *= 0.38 + 0.72 * max(dot(n, normalize(vec3(-0.45, -0.55, 0.70))), 0.0);
+  col += vec3(0.25, 0.82, 0.74) * pow(1.0 - max(n.z, 0.0), 3.0) * 0.30;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// ---------- Page bits ----------
+const rowsEl = document.getElementById('rows');
+rowsEl.innerHTML = plates.map((p, i) =>
+  `<tr><td><span class="sw" style="background:hsl(${Math.round(p.hue*360)} 52% 60%)"></span><span class="nm"></span></td>` +
+  `<td class="num">${p.n}</td><td class="num">${(p.target*100).toFixed(1)}%</td><td class="num" id="m${i}">–</td></tr>`).join('');
+rowsEl.querySelectorAll('.nm').forEach((el, i) => { el.textContent = plates[i].name; });
+function updateTable() { plates.forEach((p, i) => { document.getElementById('m' + i).textContent = (p.frac*100).toFixed(1) + '%'; }); }
+
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches, speed = 1;
+const pauseBtn = document.getElementById('pause');
+const setPauseLabel = () => { pauseBtn.textContent = paused ? 'Play' : 'Pause'; };
+setPauseLabel();
+pauseBtn.addEventListener('click', () => { paused = !paused; setPauseLabel(); });
+const speedEl = document.getElementById('speed'), speedOut = document.getElementById('speedOut');
+speedEl.addEventListener('input', () => { speed = +speedEl.value; speedOut.textContent = speed.toFixed(1) + '×'; });
+
+const plateData = () => { const a = []; for (const p of plates) a.push(p.c[0], p.c[1], p.c[2], p.w); return a; };
+const infoData = () => { const a = []; for (const p of plates) a.push(p.hue, p.frac, p.r, 0); return a; };
+
+// ---------- p5 sketch (instance mode, so it can live inside this page) ----------
+const stage = document.getElementById('stage');
+let frames = 0;
+new p5(s => {
+  let sh, t = 0;
+  s.setup = () => {
+    s.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+    const cnv = s.createCanvas(stage.clientWidth, stage.clientHeight, s.WEBGL);
+    radius = Math.min(s.width, s.height) * 0.42;
+    sh = s.createShader(VERT, FRAG);
+    s.noStroke();
+    attachPointer(cnv.elt);
+    for (let k = 0; k < 30; k++) adaptAreas();
+  };
+  s.windowResized = () => { s.resizeCanvas(stage.clientWidth, stage.clientHeight); radius = Math.min(s.width, s.height) * 0.42; };
+  s.draw = () => {
+    const dt = Math.min(0.05, s.deltaTime/1000 || 0.016);
+    if (!paused) { t += dt*speed; drift(dt*speed, t, (x, y) => s.noise(x, y)); }
+    adaptAreas();
+    if (!paused) stepRotation(dt); else if (!dragging) orthonormalize();
+    s.background(11, 15, 20);
+    s.shader(sh);
+    sh.setUniform('uPlate', plateData());
+    sh.setUniform('uInfo', infoData());
+    sh.setUniform('uCount', plates.length);
+    sh.setUniform('uRot', rotForGL());
+    s.sphere(radius, 64, 48);
+    if (++frames % 15 === 0) updateTable();
+  };
+}, stage);
+
+window.__sphere = { stats: () => ({ frames, plates: plates.length,
+  maxAreaError: Math.max(...plates.map(p => Math.abs(p.frac - p.target))) }) };
+}
+</script>
+</body>
+</html>

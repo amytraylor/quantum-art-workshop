@@ -18,6 +18,7 @@ A student plays an instrument and saves a recording "for the sphere". The record
 | `sphere/index.html` | One recording on one plate, for listening alone |
 | `sphere/relay` | The laptop program for a workshop: students scan a code and hand in their recordings |
 | `sphere/data/examples` | Recordings from each tool |
+| `interactives` | Earlier interactives, kept as they were: ion motion, spatial listening, the trap modes explainer, the drumhead, sphere studies and the AR constellations. [What each one is](interactives/README.md) |
 | `shared` | The one copy of every file the pages have in common: the format, the recorder, the tone bank, the sphere's sound engine and three.js |
 | `relay` | A small server for the whole collection: opens every page on your computer and takes recordings from Ion Cloud |
 | `docs` | Copies of the student worksheets and the room sound comparison. The live documents are the ones to edit |

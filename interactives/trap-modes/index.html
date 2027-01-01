@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trap modes to instruments</title>
+<meta name="claude:search" content="An explainer for students: how the normal modes of a chain of trapped ions (sway, breathing, Egyptian, zigzag, rocking, sideways sway) become musical tones, and which instruments suit each mode. Three figures: a pitch ladder of mode tones against instrument ranges, a keyboard strip showing the modes' microtonal intervals, and struck versus sustained envelopes. A table of suggested instruments with reasoning, and a glossary of music terms: pitch, hertz, octave, interval, cents, semitone, equal temperament, microtonal, timbre, envelope, register, pitch bend, MIDI, quarter tone, EDO, just intonation. A section on microtonal music today with example acts: King Gizzard and the Lizard Wizard, Angine de Poitrine, Sevish, Brendan Byrnes, Horse Lords, Zhea Erose.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one reading column with full-width figures; the two ion colours of the simulation (amber = along the chain, periwinkle = sideways) carry meaning throughout */
+  --bg:#f3f4f7; --panel:#ffffff; --line:#d3d7df; --ink:#1b2130; --ink-2:#5a6373;
+  --axial:#c7761c; --radial:#4f5fa6; --accent:#1f6f8b;
+  --font-display:"IBM Plex Sans Condensed",system-ui,sans-serif; --font-body:"IBM Plex Sans",system-ui,sans-serif; --font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --bg:#171a20; --panel:#1f232b; --line:#3a404c; --ink:#e6e9ee; --ink-2:#9aa3b2; --axial:#e8a04a; --radial:#8e9bd8; --accent:#5fb2d1; color-scheme:dark; } }
+:root[data-theme="dark"]{ --bg:#171a20; --panel:#1f232b; --line:#3a404c; --ink:#e6e9ee; --ink-2:#9aa3b2; --axial:#e8a04a; --radial:#8e9bd8; --accent:#5fb2d1; color-scheme:dark; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-body)}
+main{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+h1{font:600 34px/1.1 var(--font-display);margin:0 0 6px;text-wrap:balance}
+h2{font:600 24px/1.15 var(--font-display);margin:44px 0 10px;text-wrap:balance}
+h3{font:600 17px/1.3 var(--font-body);margin:22px 0 6px}
+p,li{max-width:68ch}
+.lead{font-size:18px;color:var(--ink-2);max-width:68ch;margin:0 0 20px}
+figure{margin:18px 0 8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 16px 10px;overflow-x:auto}
+figure svg{display:block;max-width:100%;height:auto;min-width:640px;color:var(--ink)}
+figcaption{font-size:14px;color:var(--ink-2);margin-top:8px;max-width:80ch}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--ink-2);margin:8px 0 0}
+.key span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.key .ax::before{background:var(--axial)} .key .ra::before{background:var(--radial)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font:600 12px/1.3 var(--font-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2)}
+td.m{white-space:nowrap} td .hz{font-family:var(--font-mono);font-size:13px;color:var(--ink-2);display:block}
+.tag{display:inline-block;padding:1px 7px;border-radius:999px;font:500 12px/1.5 var(--font-mono);color:#fff}
+.tag.ax{background:var(--axial)} .tag.ra{background:var(--radial)}
+.wrap{overflow-x:auto}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 6px} .card p{margin:0;font-size:15px}
+.card .n{font:600 12px var(--font-mono);color:var(--accent);letter-spacing:.06em}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;max-width:80ch}
+dt{font-weight:600} dd{margin:0;color:var(--ink);font-size:15px}
+@media (max-width:560px){ dl{grid-template-columns:1fr} dt{margin-top:6px} }
+ul.tune{max-width:78ch;padding-left:22px} ul.tune li{margin:6px 0;font-size:15px}
+.note{border-left:4px solid var(--accent);padding:8px 14px;background:var(--panel);border-radius:0 8px 8px 0;max-width:72ch}
+</style>
+</head>
+<body>
+<main>
+<h1>Trap modes to instruments</h1>
+<p class="lead">How the ways a chain of ions can vibrate become musical tones, and which instruments suit each one. Written for a student with no music background; the music words are defined as they appear, and again in the glossary at the end.</p>
+
+<h2>1. What a mode is, and what we hear</h2>
+<p>A chain of ions in a trap can vibrate in only certain patterns. Each pattern is called a <strong>normal mode</strong>, or just a mode. In <em>sway</em> the whole chain slides back and forth together. In <em>breathing</em> it stretches and squeezes about its centre. In the sideways modes the ions move across the chain instead of along it. Every mode has its own <strong>frequency</strong>, the number of back-and-forth cycles per second, measured in <strong>hertz (Hz)</strong>. The mode frequencies come out as fixed multiples of the trap frequency: sway is exactly 1 times it, breathing is √3 ≈ 1.732 times it, and so on. Those multiples do not depend on how hard the chain is struck.</p>
+<p>A real trap vibrates about a million times a second, far above hearing. To hear it we transpose: we play the trap frequency as 110 Hz, which is the note <strong>A2</strong> (the open A string of a guitar, two octaves below the A an orchestra tunes to). Every mode then sounds at its multiple of 110 Hz. The relationships between the modes are preserved exactly; only the overall height is moved into hearing range. In the timeline, each mode is played as a pure sine tone at that frequency.</p>
+
+<h2>2. Where the tones fall, and who can play them</h2>
+<p>Instruments cover different ranges of pitch. The ladder below puts the eight mode tones of a five-ion chain on a pitch scale, with the playing ranges of nine instruments beside them. A mode tone that falls inside an instrument's bar is a note that instrument can play. The scale is logarithmic, so each step up the ladder doubles the frequency: that is one <strong>octave</strong>.</p>
+<figure>
+<svg viewBox="0 0 980 525" role="img" aria-label="A pitch ladder from 70 to 1000 hertz. The tones of the trap modes are marked on it beside the playing ranges of nine instruments, showing which instruments can reach each mode." xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12">
+<line x1="150" y1="56" x2="150" y2="486" stroke="currentColor" stroke-width="1.2"/>
+<line x1="144" y1="76.7" x2="150" y2="76.7" stroke="currentColor"/>
+<text x="140" y="80.7" text-anchor="end" font-weight="600">A5</text><text x="112" y="80.7" text-anchor="end" fill="currentColor" opacity=".65" font-family="IBM Plex Mono, monospace" font-size="11">880 Hz</text>
+<line x1="150" y1="76.7" x2="940" y2="76.7" stroke="currentColor" opacity=".12"/>
+<line x1="144" y1="188.7" x2="150" y2="188.7" stroke="currentColor"/>
+<text x="140" y="192.7" text-anchor="end" font-weight="600">A4</text><text x="112" y="192.7" text-anchor="end" fill="currentColor" opacity=".65" font-family="IBM Plex Mono, monospace" font-size="11">440 Hz</text>
+<line x1="150" y1="188.7" x2="940" y2="188.7" stroke="currentColor" opacity=".12"/>
+<line x1="144" y1="300.7" x2="150" y2="300.7" stroke="currentColor"/>
+<text x="140" y="304.7" text-anchor="end" font-weight="600">A3</text><text x="112" y="304.7" text-anchor="end" fill="currentColor" opacity=".65" font-family="IBM Plex Mono, monospace" font-size="11">220 Hz</text>
+<line x1="150" y1="300.7" x2="940" y2="300.7" stroke="currentColor" opacity=".12"/>
+<line x1="144" y1="412.7" x2="150" y2="412.7" stroke="currentColor"/>
+<text x="140" y="416.7" text-anchor="end" font-weight="600">A2</text><text x="112" y="416.7" text-anchor="end" fill="currentColor" opacity=".65" font-family="IBM Plex Mono, monospace" font-size="11">110 Hz</text>
+<line x1="150" y1="412.7" x2="940" y2="412.7" stroke="currentColor" opacity=".12"/>
+<text x="150" y="26" text-anchor="middle" font-weight="600">pitch</text><text x="150" y="40" text-anchor="middle" opacity=".65">higher ↑  lower ↓</text>
+<text x="250" y="26" font-weight="600">trap modes</text><text x="250" y="40" opacity=".65">tone = ratio × 110 Hz</text>
+<circle cx="250" cy="188.7" r="5" fill="#6777B6"/>
+<text x="268" y="192.7">sideways sway <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">440 Hz · A4 +0¢</tspan></text>
+<circle cx="250" cy="193.9" r="5" fill="#6777B6"/>
+<line x1="255" y1="193.9" x2="264" y2="202.7" stroke="#6777B6"/>
+<text x="268" y="206.7">rocking / tilt <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">426 Hz · A♭4 +44¢</tspan></text>
+<circle cx="250" cy="202.5" r="5" fill="#E1903E"/>
+<line x1="255" y1="202.5" x2="264" y2="216.7" stroke="#E1903E"/>
+<text x="268" y="220.7">axial 5 <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">404 Hz · A♭4 -49¢</tspan></text>
+<circle cx="250" cy="228.5" r="5" fill="#6777B6"/>
+<line x1="255" y1="228.5" x2="264" y2="230.7" stroke="#6777B6"/>
+<text x="268" y="234.7">zigzag <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">344 Hz · F4 -27¢</tspan></text>
+<circle cx="250" cy="232.2" r="5" fill="#E1903E"/>
+<line x1="255" y1="232.2" x2="264" y2="244.7" stroke="#E1903E"/>
+<text x="268" y="248.7">axial 4 <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">336 Hz · E4 +33¢</tspan></text>
+<circle cx="250" cy="270.7" r="5" fill="#E1903E"/>
+<text x="268" y="274.7">Egyptian (3 ions) <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">265 Hz · C4 +21¢</tspan></text>
+<circle cx="250" cy="323.9" r="5" fill="#E1903E"/>
+<text x="268" y="327.9">breathing <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">191 Hz · G3 -49¢</tspan></text>
+<circle cx="250" cy="412.7" r="5" fill="#E1903E"/>
+<text x="268" y="416.7">sway <tspan font-family="IBM Plex Mono, monospace" font-size="11" opacity=".75">110 Hz · A2 +0¢</tspan></text>
+<rect x="234" y="123.1" width="6" height="206.7" fill="#6777B6" opacity=".35" rx="3"/>
+<text x="228" y="226.5" text-anchor="middle" transform="rotate(-90 228 226.5)" fill="#6777B6" font-size="11">sideways family slides with the strength slider</text>
+<text x="720" y="26" text-anchor="middle" font-weight="600">instrument ranges</text><text x="720" y="40" text-anchor="middle" opacity=".65">solid = any pitch in between is playable · outlined = fixed pitches (frets or keys)</text>
+<rect x="511" y="319.3" width="18" height="166.4" rx="4" fill="currentColor" opacity=".28"/>
+<text x="520" y="500" text-anchor="middle" opacity=".6" font-size="11">▼</text>
+<text x="520" y="516" text-anchor="end" transform="rotate(-35 520 516)" font-size="11">double bass</text>
+<circle cx="520" cy="412.7" r="3.2" fill="#E1903E"/>
+<circle cx="520" cy="323.9" r="3.2" fill="#E1903E"/>
+<rect x="561" y="76.7" width="18" height="409.0" rx="4" fill="currentColor" opacity=".28"/>
+<text x="570" y="500" text-anchor="middle" opacity=".6" font-size="11">▼</text>
+<text x="570" y="516" text-anchor="end" transform="rotate(-35 570 516)" font-size="11">cello</text>
+<circle cx="570" cy="412.7" r="3.2" fill="#E1903E"/>
+<circle cx="570" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="570" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="570" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="570" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="570" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="570" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="570" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="611" y="132.7" width="18" height="353.0" rx="4" fill="currentColor" opacity=".28"/>
+<text x="620" y="500" text-anchor="middle" opacity=".6" font-size="11">▼</text>
+<text x="620" y="516" text-anchor="end" transform="rotate(-35 620 516)" font-size="11">bassoon</text>
+<circle cx="620" cy="412.7" r="3.2" fill="#E1903E"/>
+<circle cx="620" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="620" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="620" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="620" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="620" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="620" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="620" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="661" y="114.1" width="18" height="346.0" rx="4" fill="currentColor" opacity=".28"/>
+<text x="670" y="516" text-anchor="end" transform="rotate(-35 670 516)" font-size="11">trombone</text>
+<circle cx="670" cy="412.7" r="3.2" fill="#E1903E"/>
+<circle cx="670" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="670" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="670" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="670" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="670" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="670" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="670" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="711" y="123.4" width="18" height="336.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".6"/>
+<text x="720" y="516" text-anchor="end" transform="rotate(-35 720 516)" font-size="11">guitar</text>
+<circle cx="720" cy="412.7" r="3.2" fill="#E1903E"/>
+<circle cx="720" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="720" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="720" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="720" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="720" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="720" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="720" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="761" y="188.7" width="18" height="224.0" rx="4" fill="currentColor" opacity=".28"/>
+<text x="770" y="516" text-anchor="end" transform="rotate(-35 770 516)" font-size="11">baritone voice</text>
+<circle cx="770" cy="412.7" r="3.2" fill="#E1903E"/>
+<circle cx="770" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="770" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="770" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="770" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="770" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="770" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="770" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="811" y="56.0" width="18" height="328.4" rx="4" fill="currentColor" opacity=".28"/>
+<text x="820" y="53" text-anchor="middle" opacity=".6" font-size="11">▲</text>
+<text x="820" y="516" text-anchor="end" transform="rotate(-35 820 516)" font-size="11">viola</text>
+<circle cx="820" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="820" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="820" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="820" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="820" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="820" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="820" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="861" y="56.0" width="18" height="309.8" rx="4" fill="currentColor" opacity=".28"/>
+<text x="870" y="53" text-anchor="middle" opacity=".6" font-size="11">▲</text>
+<text x="870" y="516" text-anchor="end" transform="rotate(-35 870 516)" font-size="11">clarinet</text>
+<circle cx="870" cy="323.9" r="3.2" fill="#E1903E"/>
+<circle cx="870" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="870" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="870" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="870" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="870" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="870" cy="188.7" r="3.2" fill="#6777B6"/>
+<rect x="911" y="56.0" width="18" height="263.3" rx="4" fill="currentColor" opacity=".28"/>
+<text x="920" y="53" text-anchor="middle" opacity=".6" font-size="11">▲</text>
+<text x="920" y="516" text-anchor="end" transform="rotate(-35 920 516)" font-size="11">violin</text>
+<circle cx="920" cy="270.7" r="3.2" fill="#E1903E"/>
+<circle cx="920" cy="232.2" r="3.2" fill="#E1903E"/>
+<circle cx="920" cy="228.5" r="3.2" fill="#6777B6"/>
+<circle cx="920" cy="202.5" r="3.2" fill="#E1903E"/>
+<circle cx="920" cy="193.9" r="3.2" fill="#6777B6"/>
+<circle cx="920" cy="188.7" r="3.2" fill="#6777B6"/>
+</svg>
+<figcaption>The lowest modes, sway and breathing, sit in the range of the cello, bassoon, trombone, double bass and a baritone voice. The higher modes, from the Egyptian mode upward, reach the viola, clarinet and violin as well. Small dots on the bars mark the modes each instrument can reach. The sideways modes are not fixed: the "sideways trap strength" slider moves the whole sideways family up and down the ladder, as the pale band shows.</figcaption>
+<div class="key"><span class="ax">along the chain (axial)</span><span class="ra">sideways (radial)</span></div>
+</figure>
+<p>This is the <strong>register</strong> argument: a tone should go to an instrument that can reach it. It is a real constraint but a soft one, because the 110 Hz is our choice. Moving the trap frequency to 220 Hz would lift every mode an octave and put all of them in violin territory. So register tells us which instruments are <em>possible</em> for a mode, not which one is <em>right</em>.</p>
+
+<h2>3. Why the trap's intervals are between the keys</h2>
+<p>The distance between two pitches is an <strong>interval</strong>. Western instruments with keys or frets divide the octave into twelve equal steps called <strong>semitones</strong>; this tuning is called <strong>equal temperament</strong>, and a piano can only play those twelve pitches per octave. A <strong>cent</strong> is one hundredth of a semitone, used to say how far a tone is from the nearest key.</p>
+<p>The mode ratios are set by physics, not by music. Breathing is √3 times sway, which is 9.5 semitones: halfway between two keys. The figure below marks each mode's tone above a keyboard running from A2 to A4.</p>
+<figure>
+<svg viewBox="0 0 930 212" role="img" aria-label="A two-octave keyboard from A2 to A4. Markers above it show where each trap mode's tone falls; most land between two keys." xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12">
+<rect x="40" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="57.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">A2</text>
+<rect x="74" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="108" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="125.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">B2</text>
+<rect x="142" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="159.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">C3</text>
+<rect x="176" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="210" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="227.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">D3</text>
+<rect x="244" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="278" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="295.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">E3</text>
+<rect x="312" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="329.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">F3</text>
+<rect x="346" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="380" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="397.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">G3</text>
+<rect x="414" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="448" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="465.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">A3</text>
+<rect x="482" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="516" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="533.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">B3</text>
+<rect x="550" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="567.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">C4</text>
+<rect x="584" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="618" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="635.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">D4</text>
+<rect x="652" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="686" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="703.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">E4</text>
+<rect x="720" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="737.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">F4</text>
+<rect x="754" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="788" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="805.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">G4</text>
+<rect x="822" y="80" width="33" height="92" fill="#2a2f3a" stroke="#7a7f8a" stroke-width="1"/>
+<rect x="856" y="80" width="33" height="92" fill="#f6f6f4" stroke="#7a7f8a" stroke-width="1"/>
+<text x="873.0" y="164" text-anchor="middle" fill="#2a2f3a" font-size="11">A4</text>
+<polygon points="51.0,62 63.0,62 57.0,76" fill="#E1903E"/>
+<line x1="57.0" y1="76" x2="57.0" y2="172" stroke="#E1903E" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="57.0" y="52" text-anchor="middle" fill="#E1903E" font-size="11">sway +0¢</text>
+<polygon points="374.31508346637224,62 386.31508346637224,62 380.31508346637224,76" fill="#E1903E"/>
+<line x1="380.3" y1="76" x2="380.3" y2="172" stroke="#E1903E" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="380.3" y="52" text-anchor="middle" fill="#E1903E" font-size="11">breathing -49¢</text>
+<polygon points="568.2768399758269,62 580.2768399758269,62 574.2768399758269,76" fill="#E1903E"/>
+<line x1="574.3" y1="76" x2="574.3" y2="172" stroke="#E1903E" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="574.3" y="52" text-anchor="middle" fill="#E1903E" font-size="11">Egyptian +21¢</text>
+<polygon points="708.358331057954,62 720.358331057954,62 714.358331057954,76" fill="#E1903E"/>
+<line x1="714.4" y1="76" x2="714.4" y2="172" stroke="#E1903E" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="714.4" y="52" text-anchor="middle" fill="#E1903E" font-size="11">axial 4 +33¢</text>
+<polygon points="721.6933254280876,62 733.6933254280876,62 727.6933254280876,76" fill="#6777B6"/>
+<line x1="727.7" y1="76" x2="727.7" y2="172" stroke="#6777B6" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="727.7" y="38" text-anchor="middle" fill="#6777B6" font-size="11">zigzag -27¢</text>
+<polygon points="816.4786306904838,62 828.4786306904838,62 822.4786306904838,76" fill="#E1903E"/>
+<line x1="822.5" y1="76" x2="822.5" y2="172" stroke="#E1903E" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="822.5" y="52" text-anchor="middle" fill="#E1903E" font-size="11">axial 5 -49¢</text>
+<polygon points="848.008212557434,62 860.008212557434,62 854.008212557434,76" fill="#6777B6"/>
+<line x1="854.0" y1="76" x2="854.0" y2="172" stroke="#6777B6" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="854.0" y="38" text-anchor="middle" fill="#6777B6" font-size="11">rocking / tilt +44¢</text>
+<polygon points="867.0,62 879.0,62 873.0,76" fill="#6777B6"/>
+<line x1="873.0" y1="76" x2="873.0" y2="172" stroke="#6777B6" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="873.0" y="24" text-anchor="middle" fill="#6777B6" font-size="11">sideways sway +0¢</text>
+<text x="40" y="194" font-size="11" opacity=".7">a key is one semitone; the markers sit where the tones actually are. 0¢ is exactly on the key, ±50¢ is halfway to the next key.</text>
+</svg>
+<figcaption>Only sway (0¢) and sideways sway (0¢) land on keys, and only because they are exact multiples of the 110 Hz we chose. Breathing is 49 cents flat of G3, almost exactly between G and F♯. Rocking is 44 cents sharp of A♭4. A chord with pitches between the keys is called <strong>microtonal</strong>.</figcaption>
+<div class="key"><span class="ax">along the chain</span><span class="ra">sideways</span></div>
+</figure>
+<p>This is the strongest constraint on instrument choice. An instrument with fixed pitches, such as a piano or a marimba, would have to round each mode to the nearest key, and the chord would stop being the trap's chord. Instruments that can play any pitch between the keys keep it: bowed strings, the trombone, the voice, a fretless bass, a synthesizer. In the MIDI world, which sends notes as numbered keys, the gap is closed with <strong>pitch bend</strong>, a message that pushes a note away from its key by a chosen number of cents.</p>
+
+<h2>4. Decay chooses between two families</h2>
+<p>How a sound's loudness changes over time is its <strong>envelope</strong>. Two shapes matter here. A struck or plucked instrument gives a sudden <strong>attack</strong> and then a <strong>decay</strong>: the note dies by itself, and the player cannot make it last. A bowed, blown or sung instrument can hold the note for as long as the player keeps going, a <strong>sustain</strong>, and ends it with a <strong>release</strong>.</p>
+<figure>
+<svg viewBox="0 0 900 200" role="img" aria-label="Two loudness-over-time curves. Left: a struck sound rises instantly and dies away, like a leaked trap. Right: a sustained sound rises, holds, then releases, like a sealed trap." xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="12">
+<line x1="50" y1="30" x2="50" y2="150" stroke="currentColor" opacity=".5"/><line x1="50" y1="150" x2="430" y2="150" stroke="currentColor" opacity=".5"/>
+<text x="44" y="36" text-anchor="end" font-size="11" opacity=".7">loud</text><text x="44" y="152" text-anchor="end" font-size="11" opacity=".7">quiet</text><text x="430" y="166" text-anchor="end" font-size="11" opacity=".7">time →</text>
+<line x1="500" y1="30" x2="500" y2="150" stroke="currentColor" opacity=".5"/><line x1="500" y1="150" x2="880" y2="150" stroke="currentColor" opacity=".5"/>
+<text x="494" y="36" text-anchor="end" font-size="11" opacity=".7">loud</text><text x="494" y="152" text-anchor="end" font-size="11" opacity=".7">quiet</text><text x="880" y="166" text-anchor="end" font-size="11" opacity=".7">time →</text>
+<polyline points="50,150.0 54,89.5 58,35.7 62,42.1 66,48.2 70,53.9 74,59.3 78,64.4 82,69.2 86,73.8 90,78.0 94,82.1 98,85.9 102,89.5 106,92.9 110,96.1 114,99.2 118,102.0 122,104.7 126,107.3 130,109.7 134,111.9 138,114.1 142,116.1 146,118.0 150,119.8 154,121.5 158,123.1 162,124.6 166,126.0 170,127.4 174,128.7 178,129.9 182,131.0 186,132.1 190,133.1 194,134.0 198,134.9 202,135.8 206,136.6 210,137.3 214,138.0 218,138.7 222,139.4 226,140.0 230,140.5 234,141.0 238,141.6 242,142.0 246,142.5 250,142.9 254,143.3 258,143.7 262,144.0 266,144.4 270,144.7 274,145.0 278,145.3 282,145.5 286,145.8 290,146.0 294,146.2 298,146.5 302,146.7 306,146.8 310,147.0 314,147.2 318,147.3 322,147.5 326,147.6 330,147.8 334,147.9 338,148.0 342,148.1 346,148.2 350,148.3 354,148.4 358,148.5 362,148.6 366,148.7 370,148.7 374,148.8 378,148.9 382,148.9 386,149.0 390,149.1 394,149.1 398,149.2 402,149.2 406,149.3 410,149.3 414,149.3 418,149.4 422,149.4 426,149.4 430,149.5" fill="none" stroke="#E1903E" stroke-width="2.5"/>
+<text x="60" y="22" font-weight="600">struck or plucked · leaked trap</text><text x="120" y="100" font-size="11" opacity=".8">attack, then decay: the note dies by itself</text>
+<polyline points="500,150.0 504,134.9 508,119.7 512,104.6 516,89.5 520,74.3 524,59.2 528,44.1 532,35.0 536,35.0 540,35.0 544,35.0 548,35.0 552,35.0 556,35.0 560,35.0 564,35.0 568,35.0 572,35.0 576,35.0 580,35.0 584,35.0 588,35.0 592,35.0 596,35.0 600,35.0 604,35.0 608,35.0 612,35.0 616,35.0 620,35.0 624,35.0 628,35.0 632,35.0 636,35.0 640,35.0 644,35.0 648,35.0 652,35.0 656,35.0 660,35.0 664,35.0 668,35.0 672,35.0 676,35.0 680,35.0 684,35.0 688,35.0 692,35.0 696,35.0 700,35.0 704,35.0 708,35.0 712,35.0 716,35.0 720,35.0 724,35.0 728,35.0 732,35.0 736,35.0 740,35.0 744,35.0 748,35.0 752,35.0 756,35.0 760,35.0 764,35.0 768,35.0 772,35.0 776,35.0 780,35.0 784,35.0 788,35.0 792,35.0 796,35.0 800,40.4 804,46.5 808,52.6 812,58.6 816,64.7 820,70.7 824,76.8 828,82.8 832,88.9 836,94.9 840,101.0 844,107.0 848,113.1 852,119.1 856,125.2 860,131.2 864,137.3 868,143.3 872,149.4 876,150.0 880,150.0" fill="none" stroke="#6777B6" stroke-width="2.5"/>
+<text x="510" y="22" font-weight="600">bowed, blown or sung · sealed trap</text><text x="600" y="100" font-size="11" opacity=".8">attack, sustain, then release when the player stops</text>
+<line x1="50" y1="180" x2="50" y2="180"/></svg>
+<figcaption>The energy decay slider on a trap picks the family. A trap with decay is a struck note: it rings and fades, and its length is the time the energy takes to leave. A sealed trap is a held note that lasts until its span ends.</figcaption>
+</figure>
+
+<h2>5. Putting the three together</h2>
+<div class="three">
+  <div class="card"><div class="n">REGISTER</div><h3>Can the instrument reach the tone?</h3><p>Low modes suit low instruments, high modes suit high ones. A soft constraint: raising the trap frequency moves every mode up together.</p></div>
+  <div class="card"><div class="n">INTERVALS</div><h3>Can it play between the keys?</h3><p>The mode ratios are irrational, so the chord is microtonal. Prefer instruments with continuous pitch, or use pitch bend. The strongest constraint.</p></div>
+  <div class="card"><div class="n">ENVELOPE</div><h3>Does the note die or hold?</h3><p>Decay set: struck or plucked instruments. Sealed: bowed, blown, sung or electronic sustain.</p></div>
+</div>
+<p>Combining these gives a suggested instrument for each mode of a five-ion chain. The suggestions are starting points for the MIDI step, not rules: the table says what the choice is based on so it can be argued with.</p>
+<div class="wrap"><table>
+<thead><tr><th>Mode</th><th>Tone</th><th>Nearest key</th><th>With decay (struck)</th><th>Sealed (held)</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td class="m"><span class="tag ax">axial</span> sway</td><td>1.000 × <span class="hz">110 Hz</span></td><td>A2, exact</td><td>plucked double bass, low harp, low piano string</td><td>cello or double bass bowed, bassoon, baritone voice</td><td>Lowest tone, on a key. Any low instrument fits; the whole chain moving as one body suits a single deep voice.</td></tr>
+<tr><td class="m"><span class="tag ax">axial</span> breathing</td><td>1.732 × <span class="hz">190.5 Hz</span></td><td>G3, 49¢ flat</td><td>fretless bass, guitar with a bend, timpani (tunable)</td><td>cello, trombone, baritone or tenor voice</td><td>Half a semitone off any key, so the instrument must be able to bend or slide. The stretch-and-squeeze motion suits a sound that swells.</td></tr>
+<tr><td class="m"><span class="tag ax">axial</span> Egyptian (3 ions only)</td><td>2.408 × <span class="hz">265 Hz</span></td><td>C4, 21¢ sharp</td><td>harp, kalimba, guitar</td><td>viola, clarinet, alto voice</td><td>Mid register; 21 cents is within what a listener hears as "a bit sharp", so fixed-pitch instruments are tolerable here if bent slightly.</td></tr>
+<tr><td class="m"><span class="tag ax">axial</span> axial 4</td><td>3.055 × <span class="hz">336 Hz</span></td><td>E4, 33¢ sharp</td><td>marimba with a bend, plucked viola</td><td>viola, clarinet, trombone (upper)</td><td>A third of a semitone off; a bend is needed to be honest to the trap.</td></tr>
+<tr><td class="m"><span class="tag ra">sideways</span> zigzag</td><td>3.125 × <span class="hz">344 Hz</span></td><td>F4, 27¢ flat</td><td>plucked violin or viola</td><td>theremin, slide guitar, voice, synthesizer with glide</td><td>Its pitch slides with the sideways strength slider, so a gliding instrument matches the control itself. Neighbours moving opposite ways suits a buzzing, edgy timbre.</td></tr>
+<tr><td class="m"><span class="tag ax">axial</span> axial 5</td><td>3.671 × <span class="hz">404 Hz</span></td><td>A♭4, 49¢ flat</td><td>plucked violin</td><td>violin, clarinet, alto or soprano voice</td><td>Exactly between two keys; continuous pitch required.</td></tr>
+<tr><td class="m"><span class="tag ra">sideways</span> rocking / tilt</td><td>3.873 × <span class="hz">426 Hz</span></td><td>A♭4, 44¢ sharp</td><td>plucked violin</td><td>violin, viola, trombone (upper), theremin</td><td>Slides with the strength slider; nearly a quarter tone off. The ends tipping in opposite directions suits a sound that wavers.</td></tr>
+<tr><td class="m"><span class="tag ra">sideways</span> sideways sway</td><td>4.000 × <span class="hz">440 Hz</span></td><td>A4, exact at strength 4</td><td>harp, piano, marimba</td><td>violin, flute, soprano voice, organ</td><td>On a key only while the strength is exactly 4.00. The concert A: every instrument can play it, so choose by envelope.</td></tr>
+</tbody></table></div>
+
+<div class="note"><p><strong>One honest caveat.</strong> The pairing of a mode's <em>shape</em> with a <em>timbre</em> (breathing swells, zigzag buzzes) is an artistic reading, not physics. Register, intervals and envelope follow from the numbers; the timbre column is a proposal.</p></div>
+
+<h2>6. What the MIDI step will need</h2>
+<p><strong>MIDI</strong> is the standard way of sending musical instructions to an instrument or synthesizer. It sends a <em>note-on</em> (which key, how hard: the <strong>velocity</strong>) and later a <em>note-off</em>. Keys are whole semitones, so each mode will be sent as its nearest key plus a pitch bend of the cents shown above. The trap's amplitude becomes the velocity, the start of its span the note-on, and the end of its decay or span the note-off. Because each mode needs its own bend, each mode gets its own MIDI channel, a scheme called <strong>MPE</strong> (MIDI Polyphonic Expression). The instrument on each channel is then the choice the table above informs.</p>
+
+<h2>7. Microtonal music today: who already plays between the keys</h2>
+<p>A trap chord sounds unfamiliar only against the twelve-key grid. Outside that grid there is a living scene, and it has grown in the last ten years. Three kinds of tuning turn up most often, and each has a relation to the trap's numbers:</p>
+<ul class="tune">
+  <li><strong>Quarter tones (24-TET).</strong> Every semitone is split in half, giving 24 equal steps per octave, 50 cents apart. Turkish and Arabic music use this grid, and so do the rock bands below. The trap's breathing mode sits at 951 cents above the sway, one cent from a quarter-tone step; axial 5 is 49 cents flat of a key, also within a cent of the grid. Those two modes, and the exact sway and sideways sway, would land on a quarter-tone guitar almost perfectly.</li>
+  <li><strong>Other equal divisions (EDO).</strong> 19, 22 or 31 equal steps per octave instead of 12. Written as 22-EDO, "22 equal divisions of the octave". Modes that miss both the 12 and 24 grids, such as Egyptian at 21 cents sharp and rocking at 44 cents sharp, have close neighbours in some of these.</li>
+  <li><strong>Just intonation.</strong> Intervals built from whole-number frequency ratios such as 3:2 or 7:4, so chords ring without beating. The trap is a cousin: its intervals are also ratios of frequencies, only irrational ones, √3 and √5.8, which no whole-number scale contains. A just-intonation player would hear the trap chord as "almost pure, but restless".</li>
+</ul>
+<p>Acts a student can listen to, found by a web search in December 2026 and listed as entry points, not a survey:</p>
+<div class="wrap"><table>
+<thead><tr><th>Act</th><th>Where from, what style</th><th>Tuning</th><th>Start with</th><th>Relation to the trap</th></tr></thead>
+<tbody>
+<tr><td class="m">King Gizzard &amp; the Lizard Wizard</td><td>Melbourne, psychedelic rock</td><td>24-TET on guitars refitted with extra frets, after the Turkish bağlama</td><td><em>Flying Microtonal Banana</em> (2017), then <em>K.G.</em> (2020) and <em>L.W.</em> (2021)</td><td>The best-known case of quarter tones in a rock band. Their guitars could play the sway, breathing and axial-5 tones within a cent.</td></tr>
+<tr><td class="m">Angine de Poitrine</td><td>Turkey, math rock</td><td>24-TET</td><td>any recent release</td><td>Quarter tones in fast, rhythmically complex music; credited, with King Gizzard, for a current revival by the microtonal guitarist Tolgahan Çoğulu.</td></tr>
+<tr><td class="m">Sevish</td><td>London, electronic (drum and bass, ambient)</td><td>many EDOs and just intonation, one per track</td><td>his Bandcamp catalogue, each release names its tuning</td><td>Shows that a synthesizer can be told any tuning. The MIDI step for the trap will do the same thing with pitch bend.</td></tr>
+<tr><td class="m">Brendan Byrnes and ILEVENS</td><td>United States, rock and pop</td><td>22-EDO</td><td><em>Micropangaea</em> (Byrnes) or an ILEVENS album</td><td>Songs that sound like ordinary pop until the chords move somewhere the piano cannot follow. A good first listen for a skeptic.</td></tr>
+<tr><td class="m">Horse Lords</td><td>Baltimore, instrumental rock</td><td>just intonation on refretted guitars</td><td>any album</td><td>Locked, repeating patterns in pure ratios: the closest existing sound to a chain of ions ringing together.</td></tr>
+<tr><td class="m">Zhea Erose</td><td>electronic and vocal</td><td>xenharmonic (many systems)</td><td>singles on Bandcamp</td><td>Microtonal singing: the voice as a continuous-pitch instrument, which the table in section 5 recommends for the held tones.</td></tr>
+</tbody></table></div>
+<div class="note"><p><strong>Why this matters for the project.</strong> The trap chord is not "out of tune", it is tuned to a different rule, and audiences already have ears for that. A quarter-tone guitarist or a just-intonation ensemble could play a reduced trap chord live; the exact chord needs continuous pitch or MIDI with pitch bend, as section 6 describes.</p></div>
+
+<h2>8. One note, many places: where the ions stand</h2>
+<p>A mode is one pitch. Every ion in it vibrates at the same frequency, so the eigenvalue gives a single note and the earlier sections treat it that way. But the eigenvector has not gone anywhere. It says how much of that note each ion carries, and in which direction. For three ions the sway is (1, 1, 1), everyone together; the breathing is (1, 0, −1), the ends against each other and the middle still; the Egyptian is (1, −2, 1), the middle ion moving twice as far as the ends and the other way. Same pitch, three different ways of sharing it between the bodies. A composer would call that the voicing of a chord. A choreographer would call it the formation. Played through one loudspeaker, all three collapse to the same tone, and the voicing is lost. The timeline's Space setting puts it back.</p>
+<figure>
+<svg viewBox="0 0 980 360" role="img" aria-label="Left: three ion chains showing the sway, breathing and Egyptian mode shapes as arrows on each ion. Right: the same chain heard three ways: stereo between two loudspeakers, binaural around a listener's head on headphones, and a room with one loudspeaker per ion.">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <g font-family="IBM Plex Sans, system-ui, sans-serif" font-size="14" fill="currentColor">
+    <!-- left: mode shapes -->
+    <text x="20" y="28" font-weight="600">The eigenvector: who moves how much</text>
+    <g id="row-sway"><text x="20" y="76" font-size="13">sway (1, 1, 1)</text>
+      <line x1="160" y1="70" x2="440" y2="70" stroke="currentColor" stroke-opacity=".25"/>
+      <circle cx="220" cy="70" r="9" fill="#c7761c"/><circle cx="300" cy="70" r="9" fill="#c7761c"/><circle cx="380" cy="70" r="9" fill="#c7761c"/>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ah)"><line x1="232" y1="70" x2="262" y2="70"/><line x1="312" y1="70" x2="342" y2="70"/><line x1="392" y1="70" x2="422" y2="70"/></g>
+    </g>
+    <g id="row-breathing"><text x="20" y="136" font-size="13">breathing (1, 0, −1)</text>
+      <line x1="160" y1="130" x2="440" y2="130" stroke="currentColor" stroke-opacity=".25"/>
+      <circle cx="220" cy="130" r="9" fill="#c7761c"/><circle cx="300" cy="130" r="9" fill="#c7761c" fill-opacity=".35"/><circle cx="380" cy="130" r="9" fill="#c7761c"/>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ah)"><line x1="208" y1="130" x2="178" y2="130"/><line x1="392" y1="130" x2="422" y2="130"/></g>
+      <text x="300" y="155" font-size="11" text-anchor="middle" fill-opacity=".7">still</text>
+    </g>
+    <g id="row-egyptian"><text x="20" y="206" font-size="13">Egyptian (1, −2, 1)</text>
+      <line x1="160" y1="200" x2="440" y2="200" stroke="currentColor" stroke-opacity=".25"/>
+      <circle cx="220" cy="200" r="9" fill="#c7761c"/><circle cx="300" cy="200" r="9" fill="#c7761c"/><circle cx="380" cy="200" r="9" fill="#c7761c"/>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ah)"><line x1="232" y1="200" x2="252" y2="200"/><line x1="288" y1="200" x2="246" y2="200"/><line x1="392" y1="200" x2="412" y2="200"/></g>
+      <text x="300" y="225" font-size="11" text-anchor="middle" fill-opacity=".7">twice as far, the other way</text>
+    </g>
+    <text x="20" y="268" font-size="13" fill-opacity=".8">One loudspeaker adds these up: the three shapes become one tone at three loudnesses.</text>
+    <text x="20" y="288" font-size="13" fill-opacity=".8">Pitch belongs to the eigenvalue. Place belongs to the eigenvector.</text>
+
+    <!-- right: three spaces -->
+    <text x="520" y="28" font-weight="600">Heard three ways</text>
+    <!-- stereo -->
+    <g transform="translate(520,50)">
+      <text x="0" y="12" font-size="13">stereo</text>
+      <path d="M0 40 h14 l18 -14 v48 l-18 -14 h-14 z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M430 40 h-14 l-18 -14 v48 l18 -14 h14 z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <line x1="60" y1="50" x2="370" y2="50" stroke="currentColor" stroke-opacity=".25"/>
+      <circle cx="90" cy="50" r="8" fill="#c7761c"/><circle cx="215" cy="50" r="8" fill="#c7761c"/><circle cx="340" cy="50" r="8" fill="#c7761c"/>
+      <text x="215" y="80" font-size="11" text-anchor="middle" fill-opacity=".7">left ↔ right by position; opposite motion in opposite phase</text>
+    </g>
+    <!-- binaural -->
+    <g transform="translate(520,150)">
+      <text x="0" y="12" font-size="13">binaural (headphones)</text>
+      <circle cx="215" cy="56" r="16" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="199" cy="56" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="231" cy="56" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <line x1="215" y1="40" x2="215" y2="30" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+      <circle cx="120" cy="56" r="8" fill="#c7761c"/><circle cx="310" cy="56" r="8" fill="#c7761c"/><circle cx="215" cy="80" r="5" fill="#c7761c" fill-opacity=".5"/>
+      <text x="215" y="106" font-size="11" text-anchor="middle" fill-opacity=".7">each ion a point in the room around your head; stand inside, in front, or at one end</text>
+    </g>
+    <!-- room -->
+    <g transform="translate(520,260)">
+      <text x="0" y="12" font-size="13">room: one loudspeaker per ion</text>
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M30 32 h12 l12 -10 v34 l-12 -10 h-12 z"/><path d="M120 32 h12 l12 -10 v34 l-12 -10 h-12 z"/><path d="M210 32 h12 l12 -10 v34 l-12 -10 h-12 z"/><path d="M300 32 h12 l12 -10 v34 l-12 -10 h-12 z"/><path d="M390 32 h12 l12 -10 v34 l-12 -10 h-12 z"/>
+      </g>
+      <circle cx="54" cy="70" r="8" fill="#c7761c"/><circle cx="234" cy="70" r="8" fill="#c7761c"/><circle cx="414" cy="70" r="8" fill="#c7761c"/>
+      <text x="225" y="94" font-size="11" text-anchor="middle" fill-opacity=".7">the room does the physics; where you stand decides what you hear</text>
+    </g>
+  </g>
+</svg>
+<figcaption>Left: the three mode shapes of a three-ion chain. Right: the same chain heard in stereo, binaurally on headphones, and from a line of loudspeakers. In every case each ion keeps its own share of the note, with its sign.</figcaption>
+</figure>
+<h3>Stereo: left and right by position</h3>
+<p>Each ion's share of the mode goes to a place between the two speakers set by where the ion stands in the chain, and a negative component inverts the phase. Sway arrives in both ears identically. Breathing arrives in exact opposite phase, which on headphones is unmistakable: the sound seems to sit outside the head. Two channels hear symmetry, though, not shape. The Egyptian's inverted middle ion feeds both channels equally, so in stereo it is the same signal left and right, like the sway, only quieter at the same drive. Any symmetric shape collapses that way. And on a single speaker, the opposite-phase ions of the breathing cancel, as they would for a listener at the exact midpoint of a real chain.</p>
+<h3>Binaural: a head in the room</h3>
+<p>Binaural rendering computes what each eardrum would receive if the sources were really in the room: the earlier arrival and extra loudness at the nearer ear, the head's shadow, the colouring of the outer ear. Those are head-related filters, one pair per direction, and the browser carries a measured set. Each ion becomes a point, one ion spacing scaled to sixty centimetres, a free choice like the pitch scaling. You choose where to stand. Inside the chain, every mode is audible and the ends of the breathing reach each ear from opposite sides. In front of the chain, two spacings back, the breathing drops to about a sixth of the sway's loudness and the Egyptian to a fifteenth. That is not a fault. At 110 to 400 Hz the wavelength is one to three metres, so two ions moving against each other sixty centimetres apart radiate like a dipole, which cancels on its own axis, and the Egyptian's pattern cancels harder. The sway radiates like a single source. Where you stand decides which modes you hear. Headphones are required, and a generic head gives weaker front-and-back cues than your own ears would.</p>
+<h3>Room: one loudspeaker per ion</h3>
+<p>A line of loudspeakers, each ion on the nearest one. Then the room does the physics itself: the breathing's cancellation at the midpoint, the Egyptian's separate middle source, the sway's broad front all happen in the air, and the audience chooses where to stand. The dancers can stand where the speakers stand. The page sends each speaker to its own output when the audio interface has enough of them, and otherwise folds the line into stereo. Project can record the whole timeline as a file with one channel per speaker, for a venue's own system.</p>
+<p class="note">For the poster: sway is a monopole, breathing a dipole. The flattening to one note was never in the pitch. It was in the room.</p>
+
+<h2>Glossary</h2>
+<dl>
+<dt>pitch</dt><dd>How high or low a tone sounds. Set by its frequency.</dd>
+<dt>frequency, hertz (Hz)</dt><dd>Cycles per second. 440 Hz means 440 vibrations each second.</dd>
+<dt>note name, octave number</dt><dd>A4 is the A at 440 Hz. The number counts octaves; A3 is 220 Hz, A2 is 110 Hz. Called scientific pitch notation.</dd>
+<dt>octave</dt><dd>The interval between a frequency and its double. The two notes sound like "the same note, higher".</dd>
+<dt>interval</dt><dd>The distance between two pitches, described by their frequency ratio or in semitones.</dd>
+<dt>semitone</dt><dd>One twelfth of an octave, the step between neighbouring piano keys. A frequency ratio of 1.0595.</dd>
+<dt>cent</dt><dd>One hundredth of a semitone. 50 cents is halfway between two keys.</dd>
+<dt>equal temperament</dt><dd>The tuning that divides the octave into twelve equal semitones. Pianos, fretted guitars and most synthesizers use it.</dd>
+<dt>microtonal</dt><dd>Using pitches that fall between the twelve equal-tempered keys. The trap's chord is microtonal because its ratios are square roots.</dd>
+<dt>quarter tone, 24-TET</dt><dd>Half a semitone, 50 cents. 24-TET (24-tone equal temperament) splits the octave into 24 equal quarter tones.</dd>
+<dt>EDO</dt><dd>Equal divisions of the octave. 12-EDO is the piano; 22-EDO has 22 equal steps per octave.</dd>
+<dt>just intonation</dt><dd>Tuning by whole-number frequency ratios (3:2, 5:4) instead of equal steps, so intervals ring without beating.</dd>
+<dt>xenharmonic</dt><dd>Music in any tuning other than twelve equal steps; an umbrella word for the microtonal scene.</dd>
+<dt>register</dt><dd>A region of pitch: low, middle or high. Each instrument covers a particular register or range.</dd>
+<dt>timbre</dt><dd>The quality that makes a violin and a clarinet sound different on the same pitch. Set by the mixture of overtones and the envelope.</dd>
+<dt>envelope</dt><dd>How loudness changes over the life of a note: attack, decay, sustain, release.</dd>
+<dt>chord</dt><dd>Several pitches sounding together. In the timeline, several trap modes or several traps at once.</dd>
+<dt>pitch bend</dt><dd>A MIDI message that moves a sounding note away from its key by a chosen amount, up to a set range.</dd>
+<dt>MIDI, MPE, velocity</dt><dd>MIDI: the message standard for instruments. MPE: one note per channel so each can bend on its own. Velocity: how hard a key was struck, 1 to 127, which becomes loudness.</dd>
+<dt>eigenvector, voicing</dt><dd>The pattern of a mode: how much each ion moves and in which direction. The pitch comes from the eigenvalue; the eigenvector is how that pitch is shared out, which music calls voicing and dance calls the formation.</dd>
+<dt>phase</dt><dd>Where in its cycle a vibration is. Two sources in opposite phase move against each other; summed at one point they cancel.</dd>
+<dt>stereo panning</dt><dd>Dividing a sound between left and right loudspeakers so it seems to sit at a place between them. It carries sideways position only.</dd>
+<dt>binaural, HRTF</dt><dd>Sound computed for the two ears rather than two speakers, using head-related transfer functions: measured filters, one pair per direction, that capture the arrival-time and loudness differences and the head's and ears' colouring. Headphones only.</dd>
+<dt>monopole, dipole</dt><dd>A single source radiates in all directions (monopole). Two equal sources in opposite phase close together radiate strongly to the sides and cancel on the line between them (dipole). The sway radiates like the first, the breathing like the second.</dd>
+<dt>normal mode</dt><dd>One of the fixed vibration patterns of the chain. Any motion of the chain is a mixture of its modes, and each mode has its own frequency.</dd>
+</dl>
+</main>
+</body>
+</html>
