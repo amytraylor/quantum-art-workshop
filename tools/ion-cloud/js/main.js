@@ -513,6 +513,7 @@ function buildUI() {
   $('rec-share').addEventListener('click', () => shareScore($('rec-share')));
   $('rec-send').addEventListener('click', () => sendScore($('rec-send')));
   $('relay-url').value = LINK.sphere;
+  if (location.protocol === 'https:' && !LINK.sphere) for (const e of [$('relay-url').closest('label'), $('rec-send'), $('work-id'), $('send-how')]) e.style.display = 'none';   // a website can't send to a laptop in the room; students save the file and hand it in
   $('work-id').textContent = LINK.work ? `${LINK.work}${LINK.cls ? ' · class ' + LINK.cls : ''}` : 'no work id in this link: the score will be anonymous';
   recorder.show();
 }

@@ -1,5 +1,5 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "test": "node tests/format.mjs && node tests/hand-in.mjs", "bundle": "node scripts/bundle.mjs", "start": "node relay/ioncloud-relay.mjs --serve .", "sphere": "node sphere/relay/sphere-relay.mjs" }
+  "scripts": { "test": "node tests/format.mjs && node tests/hand-in.mjs", "bundle": "node scripts/bundle.mjs", "worksheets": "node scripts/worksheets.mjs", "start": "node relay/ioncloud-relay.mjs --serve .", "sphere": "node sphere/relay/sphere-relay.mjs" }
 }

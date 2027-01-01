@@ -4,6 +4,18 @@ Ion trap instruments, a collective sphere, and the recording format that lets th
 
 A student plays an instrument and saves a recording "for the sphere". The recording is text, not audio, so its pitch, spread and ring can still be changed live when the sphere plays it. The format is described in [FORMAT.md](FORMAT.md).
 
+## The course website
+
+The repository is also the website: GitHub Pages serves `main` as it is, at https://amytraylor.github.io/quantum-art-workshop/. Anything merged into `main` goes live within a few minutes.
+
+| Page | What it is |
+| --- | --- |
+| `index.html` | The course home: sessions, instruments, the sphere |
+| `session-1/` | Light as Material, step by step. Copy this folder to start another session |
+| `worksheets/` | Printable pages made from `docs/worksheets/*.md`. Edit those, then run `npm run worksheets` |
+| `interactives/index.html` | The list of earlier interactives |
+| `site/` | The style of the course pages, the moving ions on the home page, and the pictures |
+
 ## What is here
 
 | Folder | What it is |
@@ -58,9 +70,9 @@ To put only the sphere on a workshop laptop, run `npm run bundle` and copy the `
 
 ## Not checked yet
 
-- The sphere's sound has been tested in software, but nobody has listened to it yet.
+- The sphere has been heard once and sounded good. Many plates on the real laptop and speakers have not been tried.
 - Handing in from a real phone has not been tried. Rehearse it on the room's Wi-Fi.
-- **Open on a phone**, on the one-recording page, has not been tried on a real phone. It relies on the page's claude.ai version, so a copy hosted elsewhere can't send a recording to a phone yet.
+- **Open on a phone**, on the one-recording page, has not been tried on a real phone. It relies on the page's claude.ai version, so the button is hidden on the website.
 
 ## Other people's work
 
