@@ -46,7 +46,7 @@ A knob starts at the header's value. Turning it changes every event by the same 
 
 - `voice -1`: a struck note that rings and dies away. Ion Cloud and the timeline use this.
 - `voice 0` or more: a continuing sound. A later event with the same number moves it to new values over `glide` seconds. Modes are matched by their place in the list. The small traps use this.
-- The drumhead uses one continuing voice for each of its 16 notes. A `hit` adds to whatever that note is still doing. A `bend` carries ringing notes to new pitches after the coupling, ring time or scale moves.
+- The drumhead uses one continuing voice for each 2 by 2 block of pads. A `hit` adds to whatever that block is still doing. A `bend` carries ringing sounds to new pitches after the trap, ring time or arrangement changes. `scale crystal` in SOURCE means the 64-ion crystal; other values are the tuned blocks.
 - `hold`: seconds until the sound is released, or -1 to ring freely.
 - `tau 0` with `rate 0`: does not die away. The ring knob has no effect on it.
 

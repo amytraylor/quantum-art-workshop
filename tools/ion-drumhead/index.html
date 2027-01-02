@@ -6,11 +6,12 @@
 <title>Ion drumhead</title>
 <meta name="description" content="64 ions to hit, on screen or on a Launchpad X, or to play with a microphone. Record what you play and save it for the collective sphere.">
 <link rel="icon" href="data:,">
+<script type="importmap">{ "imports": { "three": "../../shared/vendor/three.module.min.js" } }</script>
 <style>
 :root{color-scheme:dark;--bg:#0b0d10;--panel:#15191e;--ink:#f1f3f5;--soft:#aab2bb;--line:#2b323a;--hot:#ffb84d}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1120px;margin:auto;padding:24px 16px 40px;display:grid;grid-template-columns:minmax(0,620px) minmax(0,1fr);gap:28px}
+main{max-width:1180px;margin:auto;padding:24px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 32px}header{grid-column:1/-1}header p{max-width:70ch}section h2:first-child{margin-top:0}
 h1{font-size:32px;line-height:1.05;margin:0 0 6px}h2{font-size:16px;margin:22px 0 6px}
 p{margin:0 0 10px;color:var(--soft)}
 #board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -23,11 +24,13 @@ label{display:block;margin:14px 0 2px;font-weight:600}
 input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
 select{font:16px system-ui;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
 .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
-#wave{width:100%;height:210px;background:var(--panel);border-radius:12px;display:block;margin:12px 0}#sound[hidden],#wave[hidden]{display:none}
+#wave{width:100%;height:170px;background:var(--panel);border-radius:12px;display:block;margin:4px 0 8px}#sound[hidden]{display:none}#wavesay{font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two label{margin-top:12px}.check{font-weight:400;display:flex;gap:8px;align-items:center;min-height:36px;margin:6px 0 0}.check input{width:18px;height:18px;accent-color:var(--hot)}
-#trap{width:100%;aspect-ratio:1;background:var(--panel);border-radius:12px;display:block}
+#trap{width:100%;aspect-ratio:10/7;background:var(--panel);border-radius:12px;display:block;cursor:pointer;touch-action:pan-y}#tell{color:var(--ink);margin:8px 0 0;min-height:3em}
 #status{margin-top:10px;color:var(--ink)}
 .dev{display:inline-block;vertical-align:middle;margin-left:8px;font:13px/1 system-ui;letter-spacing:0;color:var(--soft);border:1px solid var(--line);border-radius:16px;padding:5px 10px}
+
+details{margin-top:8px;color:var(--soft)}summary{cursor:pointer;min-height:32px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 #pad{margin:0;min-height:1.5em;font-variant-numeric:tabular-nums}
 #save .ion-save{gap:8px}#save button{font:15px system-ui;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;cursor:pointer}#save button:hover:enabled{border-color:var(--soft)}#save .ion-first{font-weight:600}#save .say{flex-basis:100%;font-size:14px;color:var(--ink);opacity:1}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
@@ -35,18 +38,39 @@ select{font:16px system-ui;background:var(--panel);color:var(--ink);border:1px s
 </head>
 <body>
 <main>
-<section>
+<header>
   <h1>Ion drumhead <span class="dev">In development</span></h1>
-  <p>64 ions, one per pad. Hit a pad and you push that ion out of the plane.</p>
+  <p>A flat crystal of 64 ions, one for each pad. Touch a pad and you push its ion out of the crystal. The push spreads to the others, and their motion is the sound.</p>
+  <button class="go" id="go">Start sound and connect Launchpad</button>
+  <div id="status" role="status">Sound is off. Press the button, a pad or a key to start it.</div>
+  <details id="midihelp"><summary>Where is the MIDI permission?</summary><p>You only need it for the Launchpad. The browser asks to control and reprogram your MIDI devices after you press the orange button: choose Allow. If it doesn’t ask, or you refused earlier, click the View site information icon just left of the page’s address, open Site settings, find MIDI, choose Allow and reload the page. Use Chrome or Edge.</p></details>
+</header>
+<section id="see">
+  <h2>The crystal</h2>
+  <canvas id="trap" aria-label="The crystal of 64 ions, moving as it sounds. Click an ion to push it, or drag to turn the crystal."></canvas>
+  <p id="tell" role="status">Touch a pad, or click an ion here. Drag to turn the crystal.</p>
+</section>
+<section id="play">
+  <h2>The pads</h2>
   <div id="board" aria-label="Pads"></div>
-  <p style="margin-top:12px">Each 2×2 block is one note. The round buttons on the right move the blocks closer together, from the bottom (separate) to the top (nearly buckling).</p>
-  <canvas id="wave" hidden aria-label="The incoming sound as a wave, and below it the sound's spectrum with a line at the pitch of each way the ions can move"></canvas>
-  <p id="wavesay" hidden>Top: the wave coming in. Below: its spectrum (FFT) in grey. Each colored line is one way the ions can move, and it rises when it finds its own pitch in the sound.</p>
+  <p id="pad"></p>
+  <p>Each pad sits where its ion sits: the bottom row is the near edge of the crystal. The round buttons loosen the trap, from 1 to 8. A connected Launchpad shows the same colors: blue at rest, gold as an ion moves.</p>
+  <p>You can also use the keys Z X C V, A S D F, Q W E R, 1 2 3 4. A mod wheel on another MIDI controller loosens the trap.</p>
 </section>
 <section>
-  <button class="go" id="go">Start sound and connect Launchpad</button>
-  <div id="status" role="status">Sound is off.</div>
-  <p id="pad"></p>
+  <label for="close">Loosen the trap</label>
+  <input type="range" id="close" min="0" max="7" step="0.01" value="4">
+  <div class="ends"><span id="endA"></span><span id="endB"></span></div>
+  <label for="ring">Ring time</label>
+  <input type="range" id="ring" min="0.15" max="5" step="0.05" value="3">
+  <label for="vol">Volume</label>
+  <input type="range" id="vol" min="0" max="1" step="0.01" value="0.9">
+  <label for="scale">How the ions are held</label>
+  <select id="scale"><option value="crystal">One crystal</option><optgroup label="16 blocks tuned to a scale"><option value="pent">Major pentatonic</option><option value="minor">Minor pentatonic</option><option value="hira">Hirajoshi</option><option value="major">Major scale</option></optgroup></select>
+  <p id="read" style="margin-top:12px"></p>
+  <details><summary>What is real here, and what is changed?</summary><p><b>Worked out from the physics:</b> where the 64 ions sit, which comes from their repulsion and the trap holding them, and the 64 ways the crystal can move up and down. Those set where a push goes and how the pitches relate.</p><p><b>Changed so we can sense it:</b> all the pitches are moved into hearing range together. The picture is slowed down 300 times from the sound, and the swings are drawn much larger.</p><p><b>Chosen by us:</b> how long the ions ring, and a perfectly flat crystal. The tuned blocks are invented: each block has its own trap, set to make a musical scale.</p></details>
+</section>
+<section>
   <h2>Keep what you play</h2>
   <div id="save"></div>
   <h2><label for="source" style="margin:0;font:inherit">Play the ions with a sound</label></h2>
@@ -56,24 +80,14 @@ select{font:16px system-ui;background:var(--panel);color:var(--ink);border:1px s
     <p id="heard" role="status" style="margin:8px 0 0"></p>
     <div id="which" hidden><label for="device">Input</label><select id="device"></select></div>
     <div class="two"><div><label for="sens">Sensitivity</label><input type="range" id="sens" min="-30" max="50" step="1" value="0"></div>
-    <div><label for="touch">It pushes</label><select id="touch"><option value="all">One ion in each block</option><option value="last">The last pad you hit</option></select></div></div>
+    <div><label for="touch">It pushes</label><select id="touch"><option value="all">16 ions spread out</option><option value="last">The last pad you hit</option></select></div></div>
     <label class="check"><input type="checkbox" id="dry"> Hear the sound itself too</label>
+    <canvas id="wave" aria-label="The incoming sound as a wave, and below it its spectrum, with a line at the pitch of each way the ions can move"></canvas>
+    <p id="wavesay">Top: the sound coming in. Below: its spectrum (FFT) in grey. Each thin line is one way the crystal can move. It rises when it finds its own pitch in the sound.</p>
   </div>
-  <label for="close">Coupling between notes</label>
-  <input type="range" id="close" min="0" max="7" step="0.01" value="1">
-  <div class="ends"><span>16 separate chimes</span><span>one drumhead</span></div>
-  <label for="ring">Ring time</label>
-  <input type="range" id="ring" min="0.15" max="5" step="0.05" value="1.4">
-  <label for="vol">Volume</label>
-  <input type="range" id="vol" min="0" max="1" step="0.01" value="0.6">
-  <label for="scale">Notes</label>
-  <select id="scale"><option value="pent">Major pentatonic</option><option value="minor">Minor pentatonic</option><option value="hira">Hirajoshi</option><option value="major">Major scale</option></select>
-  <h2>The ions, where they sit</h2>
-  <canvas id="trap" aria-label="Ion positions, lit by how much each one is moving"></canvas>
-  <p id="read" style="margin-top:8px"></p>
-  <p>Without a Launchpad: click or touch the pads, or use the keys Z X C V, A S D F, Q W E R, 1 2 3 4. A mod wheel on another MIDI controller moves the coupling.</p>
 </section>
 </main>
+<script src="crystal64.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id), N=64;
@@ -86,6 +100,8 @@ const SC={pent:[0,2,4,7,9],minor:[0,3,5,7,10],hira:[0,2,3,7,8],major:[0,2,4,5,7,
 const LEV=[3,1.9,1.7,1.58,1.48,1.4,1.34,1.3];           // block spacing at the 8 side buttons
 const NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const tileOf=i=>((i>>3)>>1)*4+((i&7)>>1);                // pad index = row*8+col, row 0 at the bottom
+const TOP=880;                                           // Hz for the whole crystal moving together, its highest way of moving up and down
+const isCrystal=()=>$('scale').value==='crystal';
 let semi=[],X=[],f=new Float64Array(N),V=[],minW2=1;
 function spacing(u){const i=Math.min(6,Math.floor(u)),t=u-i;return LEV[i]*(1-t)+LEV[i+1]*t;}
 function eigh(A){                                        // cyclic Jacobi; A is an array of rows
@@ -99,25 +115,33 @@ function eigh(A){                                        // cyclic Jacobi; A is 
     } if(off<1e-20)break;}
   const o=[...Array(N).keys()].sort((a,b)=>A[a][a]-A[b][b]);return{w:o.map(i=>A[i][i]),V:o.map(i=>V[i])};}
 function build(){
+  if(isCrystal()){                                       // out of the plane, a flat crystal's modes are w^2 = wz^2 - (strengths 1/d^3 between ions)
+    X=Array.from({length:N},(_,i)=>[CRYSTAL64[2*i],CRYSTAL64[2*i+1]]);semi=Array.from({length:16},(_,n)=>n);
+    if(!build.keep){const L=X.map((a,i)=>Float64Array.from(X,(b,j)=>i===j?0:-1/Math.hypot(a[0]-b[0],a[1]-b[1])**3));L.forEach((q,i)=>{q[i]=-q.reduce((u,v)=>u+v,0);});build.keep=eigh(L.map(q=>q.map(v=>-v)));}
+    const low=.85*(.12/.85)**(+$('close').value/7),top=-build.keep.w[0],wz2=top/(1-low*low);       // low: the softest mode as a share of the highest. At 0 the crystal buckles
+    V=build.keep.V;f=build.keep.w.map(m=>TOP*Math.sqrt(Math.max(1+m/wz2,1e-4)));view?.place(X.map(a=>a.map(v=>v/4.302)));sendModes();readout();return;}
   const s=SC[$('scale').value],S=spacing(+$('close').value);
   semi=Array.from({length:16},(_,n)=>12*Math.floor(n/s.length)+s[n%s.length]);
   const r=semi.map(x=>2**(x/12));
   X=Array.from({length:N},(_,i)=>{const n=tileOf(i),a=r[n]**(-2/3);return[S*(n&3)+a*DX*((i&1)-.5),S*(n>>2)+a*DY*(((i>>3)&1)-.5)];});
   const A=X.map((a,i)=>Float64Array.from(X,(b,j)=>i===j?H0*r[tileOf(i)]**2:1/Math.hypot(a[0]-b[0],a[1]-b[1])**3));
   const e=eigh(A);minW2=e.w[0];V=e.V;f=e.w.map(x=>C3*Math.sqrt(Math.max(x,.01)));
-  sendModes();readout();
+  view?.place(X.map(a=>a.map(v=>(v-1.5*S)/5)));sendModes();readout();
 }
 function readout(){
+  const c=isCrystal();$('endA').textContent=c?'held flat: pitches close together':'16 separate chimes';$('endB').textContent=c?'about to buckle: pitches far apart':'one drumhead';
+  if(c){$('read').textContent=`64 ways to move, from ${f[0].toFixed(0)} to ${f[N-1].toFixed(0)} Hz.`;return;}
   let kept=0;for(let i=0;i<N;i++)for(let p=0;p<N;p++){let t=0;for(let j=0;j<N;j++)if(tileOf(j)===tileOf(i))t+=V[p][j]**2;kept+=V[p][i]**2*t/N;}
   $('read').textContent=`A strike keeps ${Math.round(100*kept)}% of its energy in its own note, on average. Lowest mode: ${f[0].toFixed(0)} Hz.`;}
 // ---- sound: one damped oscillator per mode, shared by every strike -----------
 const WORK=`registerProcessor('modes',class extends AudioWorkletProcessor{
- constructor(){super();const n=64;this.c=new Float64Array(n).fill(1);this.s=new Float64Array(n);this.L=new Float64Array(2*n);this.R=new Float64Array(2*n);this.q=[];this.P=new Float64Array(2*n);this.Q=new Float64Array(2*n);this.gl=new Float64Array(n);this.gr=new Float64Array(n);this.env=0;this.n=0;
-  this.port.onmessage=e=>{const d=e.data;if(d.f){for(let p=0;p<n;p++){const g=Math.exp(-d.r[p]/sampleRate),w=2*Math.PI*d.f[p]/sampleRate,on=d.f[p]<sampleRate*.45;this.c[p]=on?g*Math.cos(w):0;this.s[p]=on?g*Math.sin(w):0;}}else if(d.gl){this.gl=d.gl;this.gr=d.gr;}else this.q.push({a:d.a,l:d.l,r:d.rr,k:16});};}
+ constructor(){super();const n=64;this.c=new Float64Array(n).fill(1);this.s=new Float64Array(n);this.L=new Float64Array(2*n);this.R=new Float64Array(2*n);this.q=[];this.P=new Float64Array(2*n);this.Q=new Float64Array(2*n);this.gl=new Float64Array(n);this.gr=new Float64Array(n);this.env=0;this.n=0;this.mic=0;this.in=0;this.up=1;
+  this.port.onmessage=e=>{const d=e.data;if(d.f){for(let p=0;p<n;p++){const g=Math.exp(-d.r[p]/sampleRate),w=2*Math.PI*d.f[p]/sampleRate,on=d.f[p]<sampleRate*.45;this.c[p]=on?g*Math.cos(w):0;this.s[p]=on?g*Math.sin(w):0;}}else if(d.mic!==undefined){this.mic=d.mic;this.in=0;this.up=1;}else if(d.gl){this.gl=d.gl;this.gr=d.gr;}else this.q.push({a:d.a,l:d.l,r:d.rr,k:16});};}
  process(I,o){const X=I[0]&&I[0][0],P=this.P,Q=this.Q,gl=this.gl,gr=this.gr;const L=o[0][0],R=o[0][1]||L,n=64,A=this.L,B=this.R;
+  if(this.mic&&X){let m=0;for(const v of X)m=Math.max(m,Math.abs(v));this.in=Math.max(m,this.in*.9993);this.up+=(Math.min(40,.5/Math.max(this.in,.004))-this.up)*(this.in*this.up>.6?.3:.02);}else this.up=1;   // below .004 is room noise: lifted no further
   for(let t=0;t<L.length;t++){for(const h of this.q){if(h.k-->0)for(let p=0;p<n;p++){const a=h.a[p]/16;A[2*p]+=a*h.l;B[2*p]+=a*h.r;}}
    let x=0,y=0;for(let p=0;p<n;p++){const c=this.c[p],s=this.s[p],i=2*p,a=A[i],b=A[i+1],u=B[i],v=B[i+1];A[i]=c*a-s*b;x+=A[i+1]=s*a+c*b;B[i]=c*u-s*v;y+=B[i+1]=s*u+c*v;}
-   const v=X?X[t]*(this.env>.6?.6/this.env:1):0;let z=0,k=0;      // the sound pushes less once the ions are already loud
+   const v=X?X[t]*this.up*(this.env>.6?.6/this.env:1):0;let z=0,k=0;      // the sound pushes less once the ions are already loud
    for(let p=0;p<n;p++){const c=this.c[p],s=this.s[p],i=2*p,a=P[i]+v*gl[p],b=P[i+1],u=Q[i]+v*gr[p],w=Q[i+1];P[i]=c*a-s*b;z+=P[i+1]=s*a+c*b;Q[i]=c*u-s*w;k+=Q[i+1]=s*u+c*w;}
    this.env=Math.max(Math.abs(z),Math.abs(k),this.env*.9999);L[t]=Math.tanh(x+z);R[t]=Math.tanh(y+k);}
   if(++this.n%8===0&&this.env>1e-6){const l=new Float32Array(n),r=new Float32Array(n);for(let p=0;p<n;p++){l[p]=Math.hypot(P[2*p],P[2*p+1]);r[p]=Math.hypot(Q[2*p],Q[2*p+1]);}this.port.postMessage({l,r});}
@@ -126,17 +150,23 @@ let ctx,node,gain,E=new Float64Array(N),tE=0;            // E: energy per mode, 
 const rate=p=>Math.sqrt(f[p]/C3)/+$('ring').value;
 function sendModes(){if(node)node.port.postMessage({f:Array.from(f),r:Array.from(f,(_,p)=>rate(p))});rec?.changed();sendPush();}
 let rec=null;                                            // recorder.js, once it has loaded
-async function startAudio(){
+let booting=null,view=null;
+function startAudio(){return booting||=boot().catch(e=>{booting=null;ctx=null;node=null;throw e;}).then(wake);}
+async function wake(){if(ctx.state!=='running'){booting=null;await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,1500))]);}booting=null;if(ctx.state!=='running')throw new Error('the browser is holding it back. Press the button once more.');}
+async function boot(){
   if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});
     const url='data:text/javascript;base64,'+btoa(WORK);   // a blob: URL fails when this file is opened from disk
     await ctx.audioWorklet.addModule(url);
-    node=new AudioWorkletNode(ctx,'modes',{numberOfInputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[2]});node.port.onmessage=e=>{M=e.data;tM=performance.now()/1000;rec?.sound(M.l,M.r);};gain=ctx.createGain();gain.gain.value=+$('vol').value;node.connect(gain).connect(ctx.destination);sendModes();}
-  await ctx.resume();}
+    node=new AudioWorkletNode(ctx,'modes',{numberOfInputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[2]});node.port.onmessage=e=>{M=e.data;tM=performance.now()/1000;rec?.sound(M.l,M.r);};gain=ctx.createGain();gain.gain.value=+$('vol').value;node.connect(gain).connect(ctx.destination);ctx.onstatechange=()=>say();sendModes();}}
+// Browsers only let sound start from a press, and may pause it later, so any press wakes it.
+for(const k of['pointerup','keydown'])addEventListener(k,()=>{if(ctx&&node&&ctx.state==='suspended')ctx.resume();});
+const begin=()=>node&&ctx.state==='running'?null:startAudio().then(()=>say(),e=>{$('status').textContent='Sound could not start: '+e.message;});
 function decay(){const t=performance.now()/1000,d=t-tE;tE=t;for(let p=0;p<N;p++)E[p]*=Math.exp(-2*rate(p)*d);}
 function strike(i,vel){lastPad=i;if($('touch').value==='last')sendPush();                                  // kick ion i, listen at ion i; harder = shorter contact = brighter
   const a=new Float64Array(N),tc=.0011-.0009*vel;let n=0;
   for(let p=0;p<N;p++){const b=V[p][i]**2/f[p];n+=b*b;a[p]=b*Math.exp(-((f[p]*tc)**2));}
   const g=.5*vel**1.5/Math.sqrt(n),pan=(.2+.6*(i&7)/7)*Math.PI/2;for(let p=0;p<N;p++)a[p]*=g;
+  push(i,vel);
   if(node)node.port.postMessage({a,l:Math.cos(pan),rr:Math.sin(pan)});
   if(node&&rec){                                         // a push spread over 16 samples reaches fast modes a little less
     const w=Math.PI/ctx.sampleRate;rec.hit(i,vel,a.map((x,p)=>x*Math.abs(Math.sin(16*w*f[p])/(16*Math.sin(w*f[p])))),Math.cos(pan),Math.sin(pan));}
@@ -147,12 +177,12 @@ function strike(i,vel){lastPad=i;if($('touch').value==='last')sendPush();       
 let M={l:new Float32Array(N),r:new Float32Array(N)},tM=-9,lastPad=0,src=null,bufs={},an=null,dry=null,stream=null,turn=0;
 function sendPush(){                                     // gl, gr: how strongly the sound drives each mode, as heard on each side
   if(!node)return;const at=$('touch').value==='last'?[lastPad]:Array.from({length:16},(_,n)=>(n>>2)*16+(n&3)*2),gl=new Float64Array(N),gr=new Float64Array(N);let top=1e-12;
-  for(let p=0;p<N;p++){let d=0,l=0,r=0;for(const i of at){const pan=(.2+.6*(i&7)/7)*Math.PI/2;d+=V[p][i];l+=V[p][i]*Math.cos(pan);r+=V[p][i]*Math.sin(pan);}gl[p]=d*l/f[p];gr[p]=d*r/f[p];top=Math.max(top,Math.hypot(gl[p],gr[p]));}
-  const k=2.4e-3*10**(+$('sens').value/20)*48000/ctx.sampleRate/top;node.port.postMessage({gl:gl.map(x=>x*k),gr:gr.map(x=>x*k)});}
+  for(let p=0;p<N;p++){let d=0,l=0,r=0;for(const i of at){const pan=(.2+.6*(i&7)/7)*Math.PI/2;d+=V[p][i];l+=V[p][i]*Math.cos(pan);r+=V[p][i]*Math.sin(pan);}outN[p]=Math.max(.05,Math.hypot(l,r));gl[p]=d*l/f[p];gr[p]=d*r/f[p];top=Math.max(top,Math.hypot(gl[p],gr[p]));}
+  const k=(isCrystal()?6e-3:2.4e-3)*10**(+$('sens').value/20)*48000/ctx.sampleRate/top;node.port.postMessage({gl:gl.map(x=>x*k),gr:gr.map(x=>x*k)});}
 function unplug(){turn++;if(src){try{src.stop?.();}catch{}src.disconnect();}src=null;stream?.getTracks().forEach(t=>t.stop());stream=null;}
-function plug(s){src=s;if(!an){an=ctx.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;an.connect(node);dry=ctx.createGain();an.connect(dry).connect(gain);}dry.gain.value=$('dry').checked?.5:0;s.connect(an);sendPush();}
+function plug(s){src=s;node.port.postMessage({mic:stream?1:0});if(!an){an=ctx.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;an.connect(node);dry=ctx.createGain();an.connect(dry).connect(gain);}dry.gain.value=$('dry').checked?.5:0;s.connect(an);sendPush();}
 function play(samples){const b=ctx.createBuffer(1,samples.length,ctx.sampleRate);b.copyToChannel(samples,0);const s=ctx.createBufferSource();s.buffer=b;s.loop=true;plug(s);s.start();}
-function showSound(on){$('sound').hidden=$('wave').hidden=$('wavesay').hidden=!on;}
+function showSound(on){$('sound').hidden=!on;}
 async function openMic(id){
   unplug();const mine=turn;if(!navigator.mediaDevices?.getUserMedia)throw new Error('this browser has no microphone input here');
   const got=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,...(id?{deviceId:{exact:id}}:{})}});
@@ -160,7 +190,7 @@ async function openMic(id){
   stream=got;plug(ctx.createMediaStreamSource(got));
   const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'),now=got.getAudioTracks()[0];
   $('device').replaceChildren(...list.map((d,k)=>new Option(d.label||'Input '+(k+1),d.deviceId)));$('device').value=now.getSettings().deviceId||'';$('which').hidden=list.length<2;
-  $('heard').textContent='Listening to '+(now.label||'the microphone')+'. Use headphones, or the speakers will feed back into the mic. Turn up the sensitivity until the ions light.';}
+  $('heard').textContent='Listening to '+(now.label||'the microphone')+'. Use headphones, or the speakers will feed back into the mic. A quiet mic is turned up by itself. If the ions stay dark, raise the sensitivity.';}
 const noMic=e=>{$('heard').textContent=/NotAllowed|Security/.test(e.name)?'The microphone was refused. Allow it for this page, then choose it again.':/NotFound|Overconstrained/.test(e.name)?'No microphone was found. Plug one in, then choose it again.':'The microphone could not start: '+e.message;};
 $('source').addEventListener('change',async()=>{
   const k=$('source').value;unplug();const mine=turn;$('which').hidden=true;$('heard').textContent='';showSound(!!k);if(!k)return;
@@ -175,60 +205,73 @@ $('file').addEventListener('change',async()=>{const file=$('file').files[0];if(!
 $('file').addEventListener('cancel',()=>{if(!src){$('source').value='';showSound(false);}});
 $('device').addEventListener('change',()=>openMic($('device').value).catch(noMic));
 $('sens').addEventListener('input',sendPush);$('touch').addEventListener('change',sendPush);$('dry').addEventListener('change',()=>{if(dry)dry.gain.value=$('dry').checked?.5:0;});
+// The picture: how far each mode carries the ions (qx) and its speed (qv), turning at 1/SLOW of the sounding pitch and
+// dying away with the sound. As in Ion Cloud, a push starts every mode with the same strength it has on that ion.
+const SLOW=300,SIZE=.4,qx=new Float64Array(N),qv=new Float64Array(N),qa=new Float64Array(N),outN=new Float64Array(N).fill(1);let seen=0;
+function push(i,vel){
+  for(let p=0;p<N;p++)qv[p]+=vel*V[p][i];view?.hit(i);
+  if(isCrystal()){let s=0,m=0;for(let p=0;p<N;p++){const e=V[p][i]**2;s+=e*e;m+=e*Math.log(f[p]);}const R=Math.hypot(...X[i])/4.302;
+    $('tell').textContent=`You pushed ion ${i+1}, ${R<.4?'near the middle':R<.8?'between the middle and the edge':'at the edge'}. It sets off about ${Math.round(1/s)} of the crystal’s 64 ways to move, around ${Math.exp(m).toFixed(0)} Hz.`;return;}
+  let kept=0;for(let p=0;p<N;p++){let b=0;for(let j=0;j<N;j++)if(tileOf(j)===tileOf(i))b+=V[p][j]**2;kept+=V[p][i]**2*b;}
+  const s=semi[tileOf(i)],gone=Math.round(100*(1-kept));$('tell').textContent=`You pushed an ion in the ${NAMES[s%12]}${3+Math.floor(s/12)} block. ${gone<1?'Nearly all of the motion stays in its block.':`About ${gone}% of the motion reaches other blocks.`}`;}
+function swing(){                                        // moves the picture on by one frame; returns the height of every ion
+  const t=performance.now()/1000,d=Math.min(.1,t-seen),z=new Float64Array(N);seen=t;
+  for(let p=0;p<N;p++){const w=2*Math.PI*f[p]/SLOW*d,g=Math.exp(-rate(p)*d),c=Math.cos(w)*g,s=Math.sin(w)*g,x=qx[p],v=qv[p];qx[p]=c*x+s*v;qv[p]=c*v-s*x;qa[p]+=w;
+    const q=qx[p]+2*ringing(p)/outN[p]*Math.sin(qa[p]);if(Math.abs(q)>1e-5)for(let j=0;j<N;j++)z[j]+=q*V[p][j];}
+  return z.map(v=>SIZE*Math.tanh(v));}
 const ringing=p=>{const g=Math.exp(-rate(p)*Math.max(0,performance.now()/1000-tM));return Math.hypot(M.l[p],M.r[p])*g;};   // what the sound has built up in mode p
 let wb,fb;
 function drawWave(){
-  const c=$('wave');if(c.hidden)return;const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1,g=c.getContext('2d');if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
-  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);const H=62,lo=100,hi=6000,x=q=>w*Math.log(q/lo)/Math.log(hi/lo),base=h-20;
+  const c=$('wave'),look=src&&an;if($('sound').hidden)return;const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1,g=c.getContext('2d');if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
+  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);const H=50,lo=100,hi=6000,x=q=>w*Math.log(q/lo)/Math.log(hi/lo),base=h-20;
   g.strokeStyle='#f1f3f5';g.lineWidth=1.3;g.beginPath();
-  if(an&&src){wb||=new Float32Array(an.fftSize);fb||=new Float32Array(an.frequencyBinCount);an.getFloatTimeDomainData(wb);an.getFloatFrequencyData(fb);
+  if(look){wb||=new Float32Array(8192);fb||=new Float32Array(4096);look.getFloatTimeDomainData(wb);look.getFloatFrequencyData(fb);
     let z=0;for(let i=1;i<4000;i++)if(wb[i-1]<0&&wb[i]>=0){z=i;break;}      // start at a rising zero so a steady note stands still
     const n=Math.round(.03*ctx.sampleRate);for(let i=0;i<n;i++)g.lineTo(i/n*w,H/2+6-Math.max(-1,Math.min(1,wb[z+i]*1.4))*H/2);g.stroke();
-    g.fillStyle='#5b6570';g.beginPath();g.moveTo(0,base);const bin=ctx.sampleRate/an.fftSize;
+    g.fillStyle='#5b6570';g.beginPath();g.moveTo(0,base);const bin=ctx.sampleRate/look.fftSize;
     for(let px=0;px<=w;px+=1.5){const a=lo*(hi/lo)**(px/w),b=lo*(hi/lo)**((px+1.5)/w);let v=-120;for(let k=Math.round(a/bin);k<=Math.max(Math.round(a/bin),Math.floor(b/bin));k++)v=Math.max(v,fb[k]);g.lineTo(px,base-Math.max(0,Math.min(1,(v+95)/80))*(base-H-22));}
     g.lineTo(w,base);g.fill();}
   else{g.moveTo(0,H/2+6);g.lineTo(w,H/2+6);g.stroke();}
   for(let p=0;p<N;p++){let b=0,j=0;for(let i=0;i<N;i++)if(V[p][i]**2>b){b=V[p][i]**2;j=i;}
-    const e=ringing(p),v=Math.max(0,Math.min(1,1+Math.log10(e+1e-9)/2.5)),col=hsv((semi[tileOf(j)]%12)/12,.5+.5*v,.25);g.strokeStyle=`rgb(${col.map(q=>Math.round(255*q))})`;g.globalAlpha=.35+.65*v;g.lineWidth=1+1.5*v;g.beginPath();g.moveTo(x(f[p]),base);g.lineTo(x(f[p]),base-4-v*(base-H-26));g.stroke();}
+    const e=ringing(p),v=Math.max(0,Math.min(1,1+Math.log10(e+1e-9)/2.5)),col=isCrystal()?[.45+.55*v,.55+.35*v,.8]:hsv((semi[tileOf(j)]%12)/12,.5+.5*v,.25);g.strokeStyle=`rgb(${col.map(q=>Math.round(255*q))})`;g.globalAlpha=.35+.65*v;g.lineWidth=1+1.5*v;g.beginPath();g.moveTo(x(f[p]),base);g.lineTo(x(f[p]),base-4-v*(base-H-26));g.stroke();}
   g.globalAlpha=1;g.fillStyle='#aab2bb';g.font='12px system-ui';g.textAlign='center';for(const q of[200,500,1000,2000,5000])g.fillText(q<1000?q+' Hz':q/1000+' kHz',Math.min(w-22,x(q)),h-5);}
 // ---- pads and lights --------------------------------------------------------
 const pads=[],lev=[];
 for(let row=7;row>=0;row--){for(let c=0;c<8;c++){const i=row*8+c,b=document.createElement('button');b.className=(c&1?'tr ':'')+(row&1&&row<7?'tt':'');
-    b.addEventListener('pointerdown',async e=>{e.preventDefault();b.releasePointerCapture?.(e.pointerId);if(!ctx)await startAudio().then(()=>say());strike(i,.75);});
+    b.addEventListener('pointerdown',async e=>{e.preventDefault();b.releasePointerCapture?.(e.pointerId);await begin();strike(i,.75);});
     b.addEventListener('pointerenter',e=>{if(e.buttons&&ctx)strike(i,.55);});
-    b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();strike(i,.75);}});
+    b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();begin()?.then(()=>strike(i,.75))??strike(i,.75);}});
     pads[i]=b;$('board').append(b);}
   const l=document.createElement('button');l.className='lv';l.textContent=row+1;l.setAttribute('aria-label','Coupling step '+(row+1));l.addEventListener('click',()=>setClose(row));lev[row]=l;$('board').append(l);}
 function hsv(h,v,w){const k=n=>(n+h*6)%6,g=n=>v*(1-Math.max(0,Math.min(k(n),4-k(n),1)));return[g(5),g(3),g(1)].map(x=>x+(1-x)*w);}
 function setClose(u){$('close').value=u;build();labels();}
-function labels(){for(let i=0;i<N;i++){const s=semi[tileOf(i)];pads[i].textContent=NAMES[s%12]+(3+Math.floor(s/12));}
+function labels(){for(let i=0;i<N;i++){const s=semi[tileOf(i)];pads[i].textContent=isCrystal()?'':NAMES[s%12]+(3+Math.floor(s/12));pads[i].setAttribute('aria-label',`Pad ${i+1}`);}
   lev.forEach((l,k)=>l.setAttribute('aria-pressed',Math.round(+$('close').value)===k));}
 let out=null,last={};
 const HEAD=[0xF0,0,0x20,0x29,2,0x0C];
 function leds(list){if(!out||!list.length)return;const m=[...HEAD,3];for(const[n,c]of list)m.push(3,n,...c);m.push(0xF7);try{out.send(m);}catch{}}
-const cv=$('trap'),cx=cv.getContext('2d');let frame=0;
+let frame=0;
 function draw(){
   decay();drawWave();const col=[],ch=[],S=E.map((e,p)=>e+4*ringing(p)**2);
   for(let j=0;j<N;j++){let e=0;for(let p=0;p<N;p++)e+=S[p]*V[p][j]**2;
-    const g=Math.max(0,Math.min(1,1+Math.log10(e+1e-9)/3)),h=(semi[tileOf(j)]%12)/12;col[j]=[hsv(h,.16+.84*g,.55*g*g),g];
-    pads[j].style.background=`rgb(${hsv(h,.38+.62*g,.55*g*g).map(x=>Math.round(255*x))})`;}
+    const g=Math.max(0,Math.min(1,1+Math.log10(e+1e-9)/(isCrystal()?2.5:3))),h=(semi[tileOf(j)]%12)/12;col[j]=[isCrystal()?[.05+.95*g,.09+.72*g*g+.05*g,.32+.16*g]:hsv(h,.16+.84*g,.55*g*g),g];
+    pads[j].style.background=`rgb(${(isCrystal()?[.1+.9*g,.17+.63*g,.36+.12*g]:hsv(h,.38+.62*g,.55*g*g)).map(x=>Math.round(255*x))})`;}
   if(frame++%2===0&&out){
     const put=(n,c)=>{const k=c.join();if(last[n]!==k){last[n]=k;ch.push([n,c]);}};
     for(let j=0;j<N;j++)put(((j>>3)+1)*10+(j&7)+1,col[j][0].map(x=>Math.round(127*x*x)));
     const on=Math.round(+$('close').value);for(let k=0;k<8;k++)put((k+1)*10+9,k<=on?[127,60,8]:[6,6,8]);
     [...$('scale').options].forEach((o,k)=>put(91+k,o.selected?[110,110,127]:[10,10,14]));leds(ch);}
-  const w=cv.clientWidth,d=devicePixelRatio||1;if(cv.width!==Math.round(w*d))cv.width=cv.height=Math.round(w*d);
-  cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,w,w);const k=w/10.4,mx=1.5*spacing(+$('close').value);
-  for(let j=0;j<N;j++){const[c,g]=col[j];cx.fillStyle=`rgb(${c.map(x=>Math.round(70+185*x))})`;cx.beginPath();cx.arc(w/2+(X[j][0]-mx)*k,w/2-(X[j][1]-mx)*k,2+4*g,0,7);cx.fill();}
+  view?.draw(swing());
   requestAnimationFrame(draw);}
 // ---- MIDI -------------------------------------------------------------------
 let midi,mstate='';
-function say(){$('status').textContent=(ctx?'Sound is on. ':'Sound is off. ')+mstate;}
+function say(){const on=ctx?.state==='running';$('status').textContent=(on?'Sound is on. ':ctx?'Sound is paused. Press a pad to wake it. ':'Sound is off. ')+mstate;}
 function onMidi(e,lp){const[s,n,v]=e.data,t=s&0xF0;
   if(lp){if(t===0x90&&v){const r=Math.floor(n/10)-1,c=n%10-1;if(r>=0&&r<8&&c>=0&&c<8){strike(r*8+c,v/127);$('pad').textContent=`Last pad: row ${r+1}, column ${c+1}, strength ${v} of 127.`;}else ctl(n);}else if(t===0xB0&&v)ctl(n);}
+  else if(t===0x90&&v&&isCrystal())strike(((n-36)%64+64)%64,v/127);
   else if(t===0x90&&v){const k=semi.indexOf(n-48);if(k>=0)strike((k>>2)*16+(k&3)*2+(Math.random()*2|0)+8*(Math.random()*2|0),v/127);}
   else if(t===0xB0&&n===1)setClose(7*v/127);}
-function ctl(n){if(n%10===9&&n<90)setClose(Math.floor(n/10)-1);else if(n>=91&&n<=94){$('scale').selectedIndex=n-91;build();labels();}}
+function ctl(n){if(n%10===9&&n<90)setClose(Math.floor(n/10)-1);else if(n>=91&&n<=95){$('scale').selectedIndex=n-91;build();labels();}}
 function wire(){
   const is=p=>/LPX|Launchpad X/i.test(p.name||''),daw=p=>/DAW/i.test(p.name);
   const pick=m=>{const l=[...m.values()].filter(p=>is(p)&&p.state!=='disconnected');return l.find(p=>/LPX MIDI (In|Out)/i.test(p.name)||/MIDI(IN|OUT)2/i.test(p.name))||l.filter(p=>!daw(p)).pop()||null;};
@@ -239,17 +282,18 @@ function wire(){
 $('go').addEventListener('click',async()=>{
   try{await startAudio();}catch(e){$('status').textContent='Sound could not start: '+e.message;return;}
   if(!navigator.requestMIDIAccess){mstate='This browser has no MIDI support. Use Chrome or Edge for the Launchpad.';say();return;}
+  mstate='Your browser is asking to use MIDI devices. Choose Allow for the Launchpad. The pads on screen work without it.';say();
   try{midi=await navigator.requestMIDIAccess({sysex:true});midi.onstatechange=wire;wire();}
-  catch(e){mstate='MIDI access was refused, so the Launchpad can’t connect. Allow MIDI for this page and press the button again.';say();}});
+  catch(e){mstate='MIDI was refused, so the Launchpad can’t connect. The steps below show how to allow it.';$('midihelp').open=true;say();}});
 addEventListener('pagehide',()=>{if(out)try{out.send([...HEAD,0x0E,0,0xF7]);}catch{}});   // back to Live mode
 const KEYS='zxcvasdfqwer1234';
-addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName))return;const k=KEYS.indexOf(e.key.toLowerCase());if(k>=0&&ctx)strike((k>>2)*16+(k&3)*2,.75);});
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName))return;const k=KEYS.indexOf(e.key.toLowerCase());if(k>=0){const i=(k>>2)*16+(k&3)*2;begin()?.then(()=>strike(i,.75))??strike(i,.75);}});
 let pend=0;$('close').addEventListener('input',()=>{if(!pend)pend=requestAnimationFrame(()=>{pend=0;build();labels();});});
 $('ring').addEventListener('input',sendModes);$('vol').addEventListener('input',()=>{if(gain)gain.gain.value=+$('vol').value;});
 $('scale').addEventListener('change',()=>{build();labels();});
 build();labels();draw();
 // for the recorder and the save buttons, which load as modules below
-self.ionHost={trap:()=>({f,V,X,rate,tileOf,tau:+$('ring').value,f0:C3,scale:$('scale').value,coupling:+$('close').value}),use(r){rec=r;},
+self.ionHost={N,show(v){view=v;build();},tap:async i=>{await begin();strike(i,.75);},trap:()=>({f,V,X,rate,tileOf,tau:+$('ring').value,f0:C3,scale:$('scale').value,coupling:+$('close').value}),use(r){rec=r;},
   async ready(){await startAudio();say();return{ctx,heard:gain};}};
 self.__t={strike,setClose,get f(){return f},get V(){return V},get ctx(){return ctx},get gain(){return gain},build};
 }
@@ -257,9 +301,11 @@ self.__t={strike,setClose,get f(){return f},get V(){return V},get ctx(){return c
 <script type="module">
 import { attachSave } from '../../shared/js/ion-save.js';
 import { DrumRecorder } from './recorder.js';
+import { CrystalView } from './view.js';
 const host = window.ionHost, rec = new DrumRecorder(() => performance.now() / 1000, host.trap);
 host.use(rec);
-window.ionRec = attachSave({ into: document.getElementById('save'), name: 'ion-drumhead', background: '#15191e', canvases: () => ['wave', 'trap'].map(id => document.getElementById(id)), ready: host.ready, begin: () => rec.begin(), end: () => rec.end(), score: () => rec.score() });
+try { host.show(new CrystalView(document.getElementById('trap'), host.N, host.tap)); } catch (e) { console.error(e); document.getElementById('tell').textContent = 'This browser can’t draw the crystal in 3D. The pads still sound.'; }
+window.ionRec = attachSave({ into: document.getElementById('save'), name: 'ion-drumhead', background: '#05070d', canvases: () => ['trap'].map(id => document.getElementById(id)), ready: host.ready, begin: () => rec.begin(), end: () => rec.end(), score: () => rec.score() });
 </script>
 </body>
 </html>
