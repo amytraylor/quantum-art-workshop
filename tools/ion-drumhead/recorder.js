@@ -1,6 +1,6 @@
 // Writes what the drumhead's 64 modes do as an IONCLOUD 2 recording (FORMAT.md). Plain ES module, no browser needed.
 //
-// One continuing voice for each 2x2 block, so for each note. A hit on a block that is still ringing adds to it, as on
+// One continuing voice for each 2x2 block of pads. In the tuned trap that is one note; in the crystal, four neighboring ions. A hit on a block that is still ringing adds to it, as on
 // the page. Moving the coupling, the ring time or the scale while notes ring writes 'bend' events that carry the
 // ringing modes to their new pitches. A mode keeps its place in its voice's list, because the sphere matches by place.
 //
@@ -13,7 +13,7 @@ const N = 64, MOST = 20, FLOOR = 0.01;      // modes kept per hit, and the weake
 const SOUND = 16, SOUND_MODES = 32;         // most modes the sound voice may use in one recording
 const QUIET = 0.004;                        // a voice below this share of a full hit is left out of bends
 const BEND_EVERY = 0.12, MOST_BENDS = 1200; // seconds between bends; the sum over all voices before they are thinned
-const MOTION_BYTES = 4.5e6, MODE_BYTES = 900;   // the sphere takes files up to 8 MB
+const TONE_BYTES = 3e6, TONE = 31, MOTION_BYTES = 3.4e6, MODE_BYTES = 900;   // the sphere takes files up to 8 MB
 
 export class DrumRecorder {
   /** now(): seconds.  trap(): { f, V, rate(p), tau, f0, X, tileOf, scale, coupling } as they are at this moment. */
@@ -68,6 +68,11 @@ export class DrumRecorder {
     const times = [...new Set(this.events.filter(e => e.kind === 'bend').map(e => e.t))], bends = this.events.filter(e => e.kind === 'bend').length, every = Math.ceil(bends / MOST_BENDS) || 1;
     const keep = new Set(times.filter((t, k) => k % every === 0 || !(times[k + 1] - t < 3 * BEND_EVERY)));
     const events = this.events.filter(e => e.kind !== 'bend' || keep.has(e.t)), moving = events.filter(e => e.swing).length, room = Math.max(1, Math.min(6, Math.floor(MOTION_BYTES / (MODE_BYTES * (moving || 1)))));
+    // a very long recording keeps only each voice's strongest modes. The ones kept stay in the same order throughout
+    const most1 = Math.max(6, Math.floor(TONE_BYTES / (TONE * (events.length || 1)))), strong = Array.from({ length: 17 }, () => new Float64Array(N));
+    for (const e of events) e.modes.forEach((m, k) => { strong[e.voice][k] += m.gL ** 2 + m.gR ** 2; });
+    const stay = strong.map(s => new Set([...s.keys()].sort((a, b) => s[b] - s[a]).slice(0, most1)));
+    events.forEach((e, n) => { const on = (_, k) => stay[e.voice].has(k); if (e.modes.length > most1) events[n] = { ...e, modes: e.modes.filter(on), swing: e.swing && { V: e.swing.V, amount: e.swing.amount.filter(on) } }; });
     const shown = Array.from({ length: 17 }, () => []), motion = []; let most = 1e-12;
     events.forEach((e, event) => {
       if (!e.swing) return; const mine = shown[e.voice], V = e.swing.V, now = new Map(e.swing.amount.map(o => [o.p, o.a]));
