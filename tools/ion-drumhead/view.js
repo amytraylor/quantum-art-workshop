@@ -10,7 +10,7 @@ function dot() {
 /** canvas; N ions; tap(i) when one is clicked. */
 export class CrystalView {
   constructor(canvas, N, tap) {
-    this.canvas = canvas; this.N = N; this.base = new Float32Array(3 * N); this.flash = new Float64Array(N).fill(-9);
+    this.canvas = canvas; this.N = N; this.base = new Float32Array(3 * N);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setClearColor(0x05070d, 1);
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x05070d, 0.12);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.01, 100); this.camera.up.set(0, 0, 1); this.camera.position.set(0, -2.05, 1.4);      // the near edge of the crystal is the bottom row of pads
@@ -29,15 +29,14 @@ export class CrystalView {
   }
   /** Where the ions rest: [[x, y], …], with the whole crystal about 1 across from its middle. */
   place(xy) { xy.forEach((p, i) => { this.base[3 * i] = p[0]; this.base[3 * i + 1] = p[1]; }); }
-  hit(i) { this.flash[i] = performance.now() / 1000; }
-  /** z: height of each ion now. */
-  draw(z) {
-    const { canvas, pos, col, base } = this, w = canvas.clientWidth, h = canvas.clientHeight, now = performance.now() / 1000; if (!w) return;
+  /** z: height of each ion now; glow: [r, g, b, cover] of the touch lights on each ion. */
+  draw(z, glow) {
+    const { canvas, pos, col, base } = this, w = canvas.clientWidth, h = canvas.clientHeight; if (!w) return;
     if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
     for (let i = 0; i < this.N; i++) {
-      const k = 3 * i, m = Math.min(1, Math.abs(z[i]) * 14), g = Math.max(0, 1 - (now - this.flash[i]) / 0.6);
+      const k = 3 * i, m = Math.min(1, Math.abs(z[i]) * 14), g = glow[i], c = g[3], rest = [0.22 + 0.78 * m, 0.36 + 0.5 * m, 0.62 + 0.15 * m];
       pos[k] = base[k]; pos[k + 1] = base[k + 1]; pos[k + 2] = z[i];
-      col[k] = Math.min(1, 0.22 + 0.78 * m + g); col[k + 1] = Math.min(1, 0.36 + 0.5 * m + 0.9 * g); col[k + 2] = Math.min(1, 0.62 + 0.15 * m + 0.6 * g);
+      for (let n = 0; n < 3; n++) col[k + n] = rest[n] + (Math.max(g[n], n === 2 ? 0.3 : 0.12) - rest[n]) * c;
     }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.color.needsUpdate = true; this.controls.update(); this.renderer.render(this.scene, this.camera);
   }
